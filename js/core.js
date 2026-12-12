@@ -1,0 +1,179 @@
+// Phần dùng chung cho cả hai giao diện: lưu dữ liệu, điều hướng, khung điện thoại, bảng mô tả.
+const $ = (s, el = document) => el.querySelector(s);
+const fmt = (n) => Math.round(n).toLocaleString('vi-VN') + 'đ';
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
+const localDate = (d = new Date()) => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+const dmy = (d) => new Date(String(d).length === 10 ? d + 'T12:00:00' : d).toLocaleDateString('vi-VN', { weekday: 'short', day: '2-digit', month: '2-digit' });
+const hm = (d) => new Date(d).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+
+const CAT = { fresh: 'Thực phẩm tươi', dry: 'Đồ khô & gia vị hữu cơ', care: 'Mỹ phẩm & chăm sóc nhà cửa' };
+const DIET = { home: 'Cơm nhà', eatclean: 'Eat Clean', weightloss: 'Giảm cân', veg: 'Ăn chay', health: 'Cải thiện sức khỏe' };
+const GROUP = { pregnant: 'Mẹ bầu', baby: 'Bé ăn dặm', elder: 'Người lớn tuổi', busy: 'Dân văn phòng bận rộn' };
+const MEAL = { B: 'Bữa sáng', L: 'Bữa trưa', D: 'Bữa tối' };
+const PROTEIN = { ga: 'gà', heo: 'heo', ca: 'cá', tom: 'tôm', bo: 'bò', trung: 'trứng', dau: 'đậu phụ', chay: 'rau củ' };
+const ORDER_STATUS = { pending: 'Chờ xác nhận', packing: 'Đang soạn hàng', shipping: 'Đang giao', delivered: 'Đã giao', cancelled: 'Đã hủy' };
+const PAY = {
+  cod: { name: 'Thanh toán khi nhận hàng (COD)', logo: '' },
+  momo: { name: 'Ví MoMo', logo: 'momo' },
+  zalopay: { name: 'ZaloPay', logo: 'zalopay' },
+  vnpay: { name: 'VNPay', logo: 'vnpay' },
+  shopeepay: { name: 'ShopeePay', logo: 'shopeepay' },
+  vietqr: { name: 'Chuyển khoản VietQR', logo: 'vietqr' },
+  napas: { name: 'Thẻ ATM nội địa (Napas)', logo: 'napas' },
+  card: { name: 'Thẻ quốc tế Visa / Mastercard / JCB', logo: 'visa' },
+};
+const PAY_STATUS = { paid: 'Đã thanh toán', cod_pending: 'Chờ thu COD', failed: 'Thất bại', refunded: 'Đã hoàn tiền', pending: 'Chờ thanh toán' };
+
+// Logo thật: file trong assets/payments (đặt đúng tên file là app tự dùng), một số logo lấy từ Wikimedia Commons.
+// Thiếu file thì hiện tên phương thức thay thế.
+const WM = 'https://upload.wikimedia.org/wikipedia/commons/';
+const LOGO = {
+  momo: 'assets/payments/momo.png', vnpay: 'assets/payments/vnpay.png', shopeepay: 'assets/payments/shopeepay.png', napas: 'assets/payments/napas.png',
+  zalopay: WM + 'a/ad/Zalopay_horizontal_logo_2025.svg', vietqr: WM + '6/68/VietQR_Logo.svg', jcb: WM + '4/40/JCB_logo.svg',
+  visa: 'assets/payments/visa.svg', mastercard: 'assets/payments/mastercard.svg',
+};
+const logoImg = (key, label, cls) => `<img class="paylogo ${cls}" src="${LOGO[key]}" alt="${esc(label)}" onerror="this.outerHTML='<b class=paylogo-txt>${esc(label)}</b>'">`;
+function payLogo(method, big) {
+  const cls = big ? 'big' : '';
+  if (method === 'cod') return `<span class="paylogo ${cls} cod">💵</span>`;
+  if (method === 'card') return `<span class="paylogo-row">${logoImg('visa', 'VISA', cls)}${logoImg('mastercard', 'MC', cls)}${logoImg('jcb', 'JCB', cls)}</span>`;
+  return logoImg(PAY[method].logo, { momo: 'MoMo', zalopay: 'ZaloPay', vnpay: 'VNPAY', shopeepay: 'ShopeePay', vietqr: 'VietQR', napas: 'NAPAS' }[method], cls);
+}
+
+// Ảnh sản phẩm: ảnh nhân viên tải lên > file assets/products/<SKU>.jpg > emoji minh họa.
+function pimg(p, cls = '') {
+  const src = p.img || `assets/products/${p.sku}.jpg`;
+  return `<div class="pimg ${cls}" data-cat="${p.cat}"><span>${p.emoji}</span><img src="${esc(src)}" alt="" loading="lazy" onerror="this.remove()"></div>`;
+}
+
+const DB = {
+  KEY: 'organica_db',
+  data: null,
+  load() {
+    let d = null;
+    try { d = JSON.parse(localStorage.getItem(this.KEY)); } catch (e) { /* dữ liệu hỏng thì dùng lại mặc định */ }
+    this.data = d && d.version === SEED.version ? d : structuredClone(SEED);
+    return this.data;
+  },
+  save() {
+    try { localStorage.setItem(this.KEY, JSON.stringify(this.data)); return true; } catch (e) { App.toast('Bộ nhớ trình duyệt đã đầy. Hãy dùng ảnh nhỏ hơn hoặc xuất dữ liệu.'); return false; }
+  },
+  reset() { localStorage.removeItem(this.KEY); this.load(); },
+  product(sku) { return this.data.products.find((p) => p.sku === sku); },
+  recipe(id) { return this.data.recipes.find((r) => r.id === id); },
+  order(id) { return this.data.orders.find((o) => o.id === id); },
+  customer(id) { return this.data.customers.find((c) => c.id === id); },
+  orderStatus(o) {
+    if (o.cancelled) return 'cancelled';
+    const ds = o.deliveries.filter((d) => !d.cancelled).map((d) => d.status);
+    if (!ds.length) return 'cancelled';
+    if (ds.every((s) => s === 'delivered')) return 'delivered';
+    if (ds.every((s) => s === 'pending')) return 'pending';
+    return ds.includes('shipping') ? 'shipping' : 'packing';
+  },
+  tier(lifetime) { return [...this.data.membership.tiers].reverse().find((t) => lifetime >= t.min); },
+  flashPrice(p) { const f = this.data.flash.items.find((i) => i.sku === p.sku); return f ? Math.round(p.price * (1 - f.pct / 100) / 1000) * 1000 : null; },
+};
+
+const ICON = {
+  home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  chef: '<path d="M6 13.9A4 4 0 0 1 7 6a5 5 0 0 1 10 0 4 4 0 0 1 1 7.9V20H6z"/><path d="M6 17h12"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+  cart: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a2 2 0 0 0 2 1.6h8.6a2 2 0 0 0 2-1.6L22 7H6"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  chart: '<path d="M3 3v18h18"/><path d="M7 15v-4M12 15V7M17 15v-6"/>',
+  box: '<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+  receipt: '<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+};
+const icon = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
+
+const App = {
+  cfg: null,
+  state: null,
+  current: null,
+  init(cfg) {
+    this.cfg = cfg;
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(cfg.key) || '{}'); } catch (e) { /* bỏ qua */ }
+    this.state = Object.assign(structuredClone(cfg.defaults), saved);
+    window.addEventListener('hashchange', () => { this.close(); this.render(); });
+    window.addEventListener('storage', (e) => { if (e.key === DB.KEY) this.render(true); });
+    $('#desc-fab').onclick = () => document.body.classList.toggle('show-desc');
+    this.render();
+    setInterval(() => document.querySelectorAll('[data-clock]').forEach((el) => (el.textContent = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }))), 10000);
+  },
+  save() { localStorage.setItem(this.cfg.key, JSON.stringify(this.state)); },
+  go(route) { if (location.hash.slice(1) === route) this.render(); else location.hash = route; },
+  back() { if (history.length > 1) history.back(); else this.go(this.cfg.home); },
+  parse() {
+    const [name, ...params] = location.hash.slice(1).split('/').map(decodeURIComponent);
+    return { name: name || this.cfg.start(), params };
+  },
+  refresh() { this.render(true); },
+  render(keepScroll) {
+    DB.load();
+    const { name, params } = this.parse();
+    const redirect = this.cfg.guard(name);
+    if (redirect && redirect !== name) { location.replace('#' + redirect); return; }
+    const sc = this.cfg.screens[name] || this.cfg.screens[this.cfg.home];
+    const prevBody = $('#screen .body');
+    const top = keepScroll && prevBody ? prevBody.scrollTop : 0;
+    this.current = { name, params, sc };
+    const title = typeof sc.title === 'function' ? sc.title(...params) : sc.title;
+    $('#screen').innerHTML =
+      (sc.header === false ? '' : `<header class="hdr">${sc.back ? '<button class="ic back" onclick="App.back()" aria-label="Quay lại">‹</button>' : ''}<h1>${title}</h1><div class="hdr-act">${sc.actions ? sc.actions(...params) : ''}</div></header>`) +
+      `<div class="body ${sc.cls || ''}">${sc.member && !this.cfg.isMember() ? this.cfg.lockHtml(sc.member) : sc.render(...params)}</div>`;
+    $('#screen .body').scrollTop = top;
+    const showTabs = sc.tabs !== false;
+    $('#tabbar').hidden = !showTabs;
+    if (showTabs) $('#tabbar').innerHTML = this.cfg.tabs.map((t) => `<button class="${sc.tab === t.tab ? 'on' : ''}" onclick="App.go('${t.route}')">${icon(t.icon)}<span>${t.label}</span>${t.badge ? `<i class="badge" ${t.badge() ? '' : 'hidden'}>${t.badge()}</i>` : ''}</button>`).join('');
+    this.renderDesc(sc.desc);
+    if (sc.after && !(sc.member && !this.cfg.isMember())) sc.after(...params);
+  },
+  renderDesc(key) {
+    const d = this.cfg.desc[key] || this.cfg.desc[this.cfg.flow[0].key];
+    const flowKey = d.flow || key;
+    $('#desc').innerHTML = `
+      <div class="desc-head"><span class="kicker">${this.cfg.roleLabel} · ${d.group}</span><h2>${d.title}</h2><p class="lead">${d.summary}</p></div>
+      <section><h3>Yêu cầu chức năng</h3><ul class="reqs">${d.reqs.map((r) => `<li>${r}</li>`).join('')}</ul></section>
+      ${d.tryit ? `<section><h3>Thử ngay trên điện thoại</h3><ol class="tryit">${d.tryit.map((r) => `<li>${r}</li>`).join('')}</ol></section>` : ''}
+      <section class="flow"><h3>Sơ đồ chức năng (${this.cfg.flowSource})</h3><div class="flow-grid">${this.cfg.flow.map((f) => `<button class="${f.key === flowKey ? 'on' : ''}" onclick="App.go('${f.route}');document.body.classList.remove('show-desc')"><b>${f.no}</b>${f.name}</button>`).join('')}</div></section>`;
+  },
+  toast(msg) {
+    const t = $('#toast');
+    t.textContent = msg; t.classList.add('on');
+    clearTimeout(this._t); this._t = setTimeout(() => t.classList.remove('on'), 2400);
+  },
+  modal(html) { $('#modal-root').innerHTML = `<div class="sheet-bg" onclick="App.close()"><div class="sheet" onclick="event.stopPropagation()"><div class="grab"></div>${html}</div></div>`; },
+  close() { $('#modal-root').innerHTML = ''; },
+  confirm(msg, onYes, yesLabel = 'Đồng ý') {
+    this._yes = onYes;
+    this.modal(`<p class="confirm-msg">${msg}</p><div class="row gap"><button class="btn ghost" onclick="App.close()">Hủy</button><button class="btn danger" onclick="App.close();App._yes()">${yesLabel}</button></div>`);
+  },
+  download(name, text, type = 'text/plain') {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  },
+};
+
+// Thu nhỏ ảnh tải lên để không làm đầy bộ nhớ trình duyệt.
+function resizeImage(file, max = 480) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src);
+      resolve(c.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = reject;
+    img.src = URL.createObjectURL(file);
+  });
+}
