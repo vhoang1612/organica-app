@@ -131,6 +131,7 @@ const App = {
     $('#tabbar').hidden = !showTabs;
     if (showTabs) $('#tabbar').innerHTML = this.cfg.tabs.map((t) => `<button class="${sc.tab === t.tab ? 'on' : ''}" onclick="App.go('${t.route}')">${icon(t.icon)}<span>${t.label}</span>${t.badge ? `<i class="badge" ${t.badge() ? '' : 'hidden'}>${t.badge()}</i>` : ''}</button>`).join('');
     this.renderDesc(sc.desc);
+    updateFades();
     if (sc.after && !(sc.member && !this.cfg.isMember())) sc.after(...params);
   },
   renderDesc(key) {
@@ -177,3 +178,43 @@ function resizeImage(file, max = 480) {
     img.src = URL.createObjectURL(file);
   });
 }
+
+// Hàng chip, danh sách sản phẩm và banner cuộn ngang: trên máy tính kéo bằng chuột hoặc lăn chuột để cuộn.
+const HSCROLL = '.chips:not(.wrap), .hscroll, .banners';
+function updateFades(root = document) {
+  root.querySelectorAll(HSCROLL).forEach((el) => {
+    el.classList.toggle('fade-r', el.scrollLeft < el.scrollWidth - el.clientWidth - 2);
+    el.classList.toggle('fade-l', el.scrollLeft > 2);
+  });
+}
+document.addEventListener('scroll', (e) => { if (e.target.matches?.(HSCROLL)) updateFades(e.target.parentElement); }, true);
+window.addEventListener('resize', () => updateFades());
+document.addEventListener('wheel', (e) => {
+  const el = e.target.closest(HSCROLL);
+  if (!el || el.scrollWidth <= el.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+  const max = el.scrollWidth - el.clientWidth;
+  if ((e.deltaY < 0 && el.scrollLeft <= 0) || (e.deltaY > 0 && el.scrollLeft >= max - 1)) return; // hết hàng thì để trang cuộn dọc tiếp
+  el.scrollLeft += e.deltaY;
+  e.preventDefault();
+}, { passive: false });
+let hdrag = null;
+document.addEventListener('pointerdown', (e) => {
+  if (e.pointerType !== 'mouse' || e.button !== 0) return;
+  const el = e.target.closest(HSCROLL);
+  if (el && el.scrollWidth > el.clientWidth) hdrag = { el, x: e.clientX, left: el.scrollLeft, moved: false };
+});
+document.addEventListener('pointermove', (e) => {
+  if (!hdrag) return;
+  const dx = e.clientX - hdrag.x;
+  if (Math.abs(dx) > 6) hdrag.moved = true;
+  if (hdrag.moved) { hdrag.el.classList.add('dragging'); hdrag.el.scrollLeft = hdrag.left - dx; }
+});
+document.addEventListener('pointerup', () => {
+  if (hdrag?.moved) {
+    const el = hdrag.el;
+    const stop = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
+    el.addEventListener('click', stop, true); // kéo xong thì không tính là bấm
+    setTimeout(() => { el.removeEventListener('click', stop, true); el.classList.remove('dragging'); }, 0);
+  }
+  hdrag = null;
+});

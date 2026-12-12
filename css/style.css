@@ -331,3 +331,11 @@ h1, h2, h3, h4 { margin: 0; line-height: 1.25; }
 .land-go { font-weight: 700; color: var(--green); }
 .land-card.staff .land-go { color: #1d3b39; }
 .land-note { color: var(--muted); font-size: 13px; margin-top: 30px; }
+
+/* Cuộn ngang: con trỏ kéo và viền mờ báo còn nội dung */
+.chips:not(.wrap), .hscroll, .banners { cursor: grab; }
+.chips.dragging, .hscroll.dragging, .banners.dragging { cursor: grabbing; scroll-snap-type: none; user-select: none; }
+.chips.dragging *, .hscroll.dragging *, .banners.dragging * { pointer-events: none; }
+.fade-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
+.fade-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent); }
+.fade-l.fade-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); }

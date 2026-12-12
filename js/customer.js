@@ -490,7 +490,7 @@ const C = {
   },
 
   // Tìm kiếm
-  searchInput(v) { S().q = v; App.save(); $('#sr-results').innerHTML = screens.search.results(); $('#sr-suggest').innerHTML = screens.search.suggest(); },
+  searchInput(v) { S().q = v; App.save(); $('#sr-results').innerHTML = screens.search.results(); $('#sr-suggest').innerHTML = screens.search.suggest(); updateFades(); },
   setFilter(k, v) { const f = S().filters; f[k] = f[k] === v ? '' : v; App.save(); App.refresh(); },
   voice() {
     App.modal('<div class="center"><div class="faceid" style="border-radius:50%">🎙️</div><p>Đang nghe... Hãy nói tên sản phẩm</p></div>');
