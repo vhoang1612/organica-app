@@ -31,6 +31,7 @@ rồi mở `http://localhost:3000` (hoặc `http://localhost:8000`).
 | `staff.html`, `js/staff.js` | Giao diện nhân viên, phân quyền theo vai trò |
 | `js/core.js` | Điều hướng, khung điện thoại, bảng mô tả, lưu dữ liệu |
 | `js/data.js` | Dữ liệu mặc định: sản phẩm, công thức, đơn mẫu, voucher... |
+| `js/i18n.js`, `js/i18n-en.js` | Nút đổi ngôn ngữ (cờ Việt Nam / Anh) và bảng dịch Việt → Anh |
 | `css/style.css` | Giao diện |
 | `assets/products/` | Ảnh sản phẩm, đặt tên theo mã SKU, ví dụ `RAU05.jpg` |
 | `assets/payments/` | Logo phương thức thanh toán |
@@ -55,3 +56,10 @@ Là bộ chấm điểm chạy ngay trong trình duyệt (không cần máy ch�
 ```bash
 node tests/check-data.js
 ```
+
+## Tiếng Việt / English
+
+Bấm cờ 🇻🇳 / 🇬🇧 ở góc trang (hoặc trong Cài đặt của khách, Tài khoản của nhân viên) để đổi ngôn ngữ; lựa chọn được nhớ trong trình duyệt.
+App vẫn viết bằng tiếng Việt, bản tiếng Anh dịch chữ hiển thị theo bảng `js/i18n-en.js`. Thêm chữ mới vào app thì thêm một dòng vào bảng này
+(chỗ thay đổi như số, tên viết là `{0}`, `{1}`), rồi chạy `node tests/check-i18n.js`. Chữ chưa có trong bảng sẽ giữ tiếng Việt.
+Trợ lý AI và chatbot chỉ hiểu câu gõ bằng tiếng Việt.

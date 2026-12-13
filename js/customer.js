@@ -685,7 +685,7 @@ const screens = {
         ${st.chat.map((m) => `<div class="bubble ${m.role}">${m.role === 'ai' ? '<div class="ai-head">✨ Organica AI</div>' : ''}${m.html}</div>`).join('')}
         ${C.aiBusy ? `<div class="bubble ai"><div class="ai-head">✨ Organica AI</div><div class="typing"><i></i><i></i><i></i></div><div class="thinking">${['Đọc hồ sơ gia đình và dị ứng...', 'Kiểm tra nguyên liệu có sẵn trong tủ lạnh...', `Chấm điểm ${DB.data.recipes.length} món theo dinh dưỡng, độ đa dạng, ngân sách...`, 'Ghép món dùng chung nguyên liệu (Zero-Waste)...'].map((x, i) => `<div style="animation-delay:${i * 0.5}s">• ${x}</div>`).join('')}</div></div>` : ''}
       </div>
-      <div class="chips mt2 wrap">${quick.map((q) => `<button class="chip" onclick="C.askAI(this.textContent)">${q}</button>`).join('')}</div>
+      <div class="chips mt2 wrap">${quick.map((q) => `<button class="chip" onclick="C.askAI(I18N.vi(this.textContent))">${q}</button>`).join('')}</div>
       ${st.chat.length ? '<button class="link mt" onclick="S().chat=[];App.save();App.refresh()">Xóa cuộc trò chuyện</button>' : ''}`;
     },
     after: () => {
@@ -1010,7 +1010,7 @@ const screens = {
     title: 'Hỗ trợ', back: true, tab: 'account', desc: 'c12',
     render: () => `<div class="row gap"><a class="btn sm soft grow" href="tel:19006868">📞 Hotline 1900 6868</a><button class="btn sm soft grow" onclick="App.toast('Đang mở Zalo OA Organica...')">💬 Zalo OA</button></div>
       <div class="card mt"><b>🤖 Chatbot sản phẩm & dinh dưỡng</b><div class="chat mt">${S().bot.map((m) => `<div class="bubble ${m.role}">${m.html}</div>`).join('') || '<div class="bubble ai">Xin chào! Hỏi mình về giá, xuất xứ sản phẩm, dinh dưỡng hoặc chính sách đổi trả nhé.</div>'}</div>
-      <div class="chips mt wrap">${['Giá bí đỏ', 'Rau bị dập khi nhận thì làm sao?', 'USDA Organic là gì?'].map((q) => `<button class="chip" onclick="C.botAsk(this.textContent)">${q}</button>`).join('')}</div>
+      <div class="chips mt wrap">${['Giá bí đỏ', 'Rau bị dập khi nhận thì làm sao?', 'USDA Organic là gì?'].map((q) => `<button class="chip" onclick="C.botAsk(I18N.vi(this.textContent))">${q}</button>`).join('')}</div>
       <div class="search mt"><input id="bot-in" placeholder="Nhập câu hỏi..." onkeydown="if(event.key==='Enter')C.botAsk()"><button class="btn xs" onclick="C.botAsk()">Gửi</button></div></div>
       <div class="sec-title"><h3>Câu hỏi thường gặp</h3></div>${DB.data.faq.map((f) => `<details class="card"><summary class="strong small">${esc(f.q)}</summary><p class="small muted">${esc(f.a)}</p></details>`).join('')}`,
   },
@@ -1019,7 +1019,7 @@ const screens = {
     render: () => `<div class="card menu-list"><div class="li tap" onclick="C.passModal()"><span class="emo">🔑</span><span class="grow t">Đổi mật khẩu</span><span class="chev">›</span></div>
       <div class="li"><span class="emo">🙂</span><span class="grow t">Đăng nhập bằng Face ID / Touch ID</span><label class="switch"><input type="checkbox" ${S().bio ? 'checked' : ''} onchange="S().bio=this.checked;App.save()"><span></span></label></div>
       <div class="li tap" onclick="App.go('notifications')"><span class="emo">🔔</span><span class="grow t">Cài đặt thông báo</span><span class="chev">›</span></div>
-      <div class="li"><span class="emo">🌐</span><span class="grow t">Ngôn ngữ</span><div class="chips"><button class="chip ${S().lang === 'vi' ? 'on' : ''}" onclick="S().lang='vi';App.save();App.refresh()">Tiếng Việt</button><button class="chip ${S().lang === 'en' ? 'on' : ''}" onclick="S().lang='en';App.save();App.refresh();App.toast('Language: English (menu bar)')">English</button></div></div></div>
+      <div class="li"><span class="emo">🌐</span><span class="grow t">Ngôn ngữ</span>${I18N.switcher()}</div></div>
       <div class="card"><div class="li tap" onclick="C.deleteAccount()"><span class="emo" style="background:#fbe4e1">🗑️</span><span class="grow t" style="color:var(--red)">Xóa tài khoản</span></div></div>
       <p class="small muted center mt">Organica v1.0 · Think Organic, Buy Organica</p>`,
   },
