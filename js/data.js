@@ -235,7 +235,7 @@
       integrations: [
         { name: 'MoMo', type: 'Cổng thanh toán', on: true }, { name: 'ZaloPay', type: 'Cổng thanh toán', on: true },
         { name: 'VNPay', type: 'Cổng thanh toán', on: true }, { name: 'ShopeePay', type: 'Cổng thanh toán', on: true },
-        { name: 'VietQR / Napas', type: 'Chuyển khoản', on: true }, { name: 'Visa / Mastercard / JCB', type: 'Thẻ quốc tế', on: true },
+        { name: 'VietQR', type: 'Chuyển khoản', on: true }, { name: 'Visa / Mastercard / JCB', type: 'Thẻ quốc tế', on: true },
         { name: 'SMS OTP (Brandname)', type: 'Xác thực', on: true }, { name: 'Giao hàng lạnh nội thành', type: 'Đối tác giao hàng', on: true },
         { name: 'Giao hàng liên tỉnh', type: 'Đối tác giao hàng', on: false },
       ],

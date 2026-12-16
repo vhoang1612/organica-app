@@ -258,7 +258,6 @@ h1, h2, h3, h4 { margin: 0; line-height: 1.25; }
 .otp input { width: 42px; height: 50px; text-align: center; font-size: 22px; font-weight: 700; border: 1px solid var(--line); border-radius: 12px; outline: none; background: var(--card); }
 .otp input:focus { border-color: var(--pri); }
 .cardvis { width: 100%; aspect-ratio: 1.6; border-radius: 16px; background: linear-gradient(135deg, #253a5e, #4a6fa5); color: #fff; padding: 18px; display: flex; flex-direction: column; justify-content: space-between; text-align: left; font-variant-numeric: tabular-nums; }
-.cardvis.napas { background: linear-gradient(135deg, #0a5c8a, #13a0b5); }
 .cardvis .no { font-size: 19px; letter-spacing: 2px; }
 .success-ic { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; font-size: 42px; background: #dff0e2; color: #2c7a3f; margin: 10px auto; }
 .success-ic.fail { background: #fbe4e1; color: var(--red); }
