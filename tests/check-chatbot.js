@@ -32,20 +32,32 @@ const ing = (q) => AI.scan(q);
 });
 if (!AI.parse('dị ứng đậu phộng').avoidA.includes('hạt')) fail.push('"dị ứng đậu phộng" phải loại món có hạt');
 
+// "toi" có thể là tôi, tối hoặc tỏi, gõ có dấu hay không dấu
+[
+  ['tối nay ăn gì', 'tối'], ['toi nay an gi', 'tối'], ['tôi muốn ăn tối', 'tối'], ['toi muon an toi nay', 'tối'], ['toi muon an toi', 'tối'], ['bua toi cho toi', 'tối'], ['an gi toi nay', 'tối'], ['toi qua toi an toi', 'tối'],
+  ['giá tỏi', 'tỏi'], ['gia toi', 'tỏi'], ['toi gia bao nhieu', 'tỏi'], ['rau muong xao toi', 'tỏi'], ['tu lanh con toi', 'tỏi'], ['tu lanh con toi, trung', 'tỏi'], ['mua toi', 'tỏi'], ['toi ly son', 'tỏi'],
+  ['an toi co tot khong', 'tỏi'], ['ba bau an toi duoc khong', 'tỏi'], ['toi con hang khong', 'tỏi'], ['nau gi voi toi', 'tỏi'],
+  ['tôi bị tiểu đường', 'tôi'], ['toi bi tieu duong', 'tôi'], ['con toi 2 tuoi', 'tôi'], ['don hang cua toi', 'tôi'], ['cho toi xem don hang', 'tôi'], ['toi bi di ung tom', 'tôi'], ['toi can thuc don 5 ngay', 'tôi'],
+].forEach(([q, want]) => {
+  const sc = AI.scan(q); const o = AI.parse(q, sc);
+  const got = sc.have.includes('RAU11') ? 'tỏi' : o.meal === 'D' ? 'tối' : 'tôi';
+  if (got !== want) fail.push(`"${q}": hiểu "toi" là ${got}, cần ${want}`);
+});
+
 // 3. Nhận đúng ý định
 const intent = (q) => { ask(q); return App.state.aiCtx?.last; };
 [
   ['Con 2 tuổi, không ăn hải sản, 5 ngày', 'plan'], ['Nhà 4 người, ăn healthy, dưới 1,5 triệu/tuần', 'plan'], ['lên thực đơn giảm cân 7 ngày', 'plan'],
   ['Tủ lạnh còn trứng, cà chua, thịt heo – nấu gì?', 'fridge'], ['tối nay ăn gì', 'suggest'], ['món nào ít calo nhất', 'suggest'], ['gợi ý món canh cho bữa tối', 'suggest'],
   ['cảm ơn bạn', 'chat'], ['xin chào', 'chat'], ['đơn hàng của tôi đang ở đâu', 'shop'], ['cửa hàng ở Hà Nội', 'shop'], ['có voucher nào không', 'shop'], ['giá bí đỏ', 'shop'], ['cá hồi còn hàng không', 'shop'],
-  ['bà bầu ăn cá hồi được không', 'suggest'], ['phí ship bao nhiêu', 'kb'], ['asdf qwer', 'unknown'], ['Rau bị dập khi nhận thì làm sao?', 'kb'],
+  ['bà bầu ăn cá hồi được không', 'suggest'], ['giá tỏi', 'shop'], ['gia toi', 'shop'], ['toi con hang khong', 'shop'], ['tủ lạnh còn tỏi', 'fridge'], ['đơn hàng của toi', 'shop'], ['phí ship bao nhiêu', 'kb'], ['asdf qwer', 'unknown'], ['Rau bị dập khi nhận thì làm sao?', 'kb'],
 ].forEach(([q, want]) => { const got = intent(q); if (got !== want) fail.push(`Ý định "${q}" → ${got}, cần ${want}`); });
 
 // 4. Câu tư vấn trả về đúng nhóm nhu cầu
 [
   ['mẹ bầu nên ăn gì', 'pregnant'], ['bé 1 tuổi ăn gì', 'baby'], ['ông bà răng yếu nên ăn món gì', 'elder'], ['ăn chay có đủ chất không', 'veg'], ['giảm cân nên ăn gì', 'diet'],
   ['tôi bị tiểu đường ăn gì được', 'health'], ['bé ăn trứng được không', 'baby'], ['người già ăn khoai lang được không', 'elder'], ['ship bao lâu thì tới', 'shop'], ['trẻ biếng ăn phải làm sao', 'baby'],
-  ['bầu 3 tháng đầu ăn gì', 'pregnant'], ['ăn kiêng có ăn chuối được không', 'diet'], ['người cao huyết áp nên ăn gì', 'health'], ['bé dưới 1 tuổi ăn mật ong được không', 'baby'],
+  ['bầu 3 tháng đầu ăn gì', 'pregnant'], ['ăn kiêng có ăn chuối được không', 'diet'], ['người cao huyết áp nên ăn gì', 'health'], ['bé dưới 1 tuổi ăn mật ong được không', 'baby'], ['con toi 2 tuoi an gi', 'baby'], ['ba bau an toi duoc khong', 'pregnant'],
 ].forEach(([q, g]) => { const h = AI.kbFind(q); if (!h || h.sc < 0.42 || h.e.g !== g) fail.push(`Tư vấn "${q}" → ${h ? h.e.g + ' (' + h.sc.toFixed(2) + '): ' + h.e.q : 'không có'}, cần nhóm ${g}`); });
 
 // 5. Món gợi ý đúng nhu cầu và trong ngân sách hồ sơ gia đình
