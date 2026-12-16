@@ -775,7 +775,21 @@ const C = {
 
   // Tìm kiếm
   searchInput(v) { S().q = v; App.save(); $('#sr-results').innerHTML = screens.search.results(); $('#sr-suggest').innerHTML = screens.search.suggest(); updateFades(); },
-  setFilter(k, v) { const f = S().filters; f[k] = f[k] === v ? '' : v; App.save(); App.refresh(); },
+  setFilter(k, v) { const f = S().filters; f[k] = f[k] === v ? '' : v; App.save(); C.openFilters(); $('#sr-results').innerHTML = screens.search.results(); },
+  clearFilters() { S().filters = {}; App.save(); C.openFilters(); $('#sr-results').innerHTML = screens.search.results(); },
+  clearSearch() { $('#sr-in').value = ''; C.searchInput(''); $('#sr-in').focus(); },
+  openFilters() {
+    const f = S().filters; const n = screens.search.list().length;
+    const ch = (k, v, l) => `<button class="chip ${f[k] === v ? 'on' : ''}" onclick="C.setFilter('${k}','${v}')">${l}</button>`;
+    const sec = (t, html) => `<div class="small strong mt">${t}</div><div class="chips wrap mt">${html}</div>`;
+    App.modal(`<h3>Bộ lọc</h3>
+      ${sec('Danh mục', Object.entries(CAT).map(([k, l]) => ch('cat', k, l)).join(''))}
+      ${sec('Sắp xếp theo giá', ch('sort', 'asc', 'Giá thấp → cao') + ch('sort', 'desc', 'Giá cao → thấp'))}
+      ${sec('Chứng nhận Organic', ['USDA Organic', 'EU Organic', 'Canh tác hữu cơ', 'Thu hái tự nhiên', 'Đặc sản vùng cao'].map((l) => ch('label', l, l)).join(''))}
+      ${sec('Nông trại', ch('origin', 'lt', 'Nông trại Long Thành') + ch('origin', 'hn', 'Nông trại Hà Nội') + ch('origin', 'lk', 'Nông trại liên kết') + ch('origin', 'nk', 'Nhập khẩu'))}
+      ${sec('Tình trạng', ch('stock', '1', 'Còn hàng'))}
+      <div class="row gap mt2 sheet-foot"><button class="btn ghost grow" onclick="C.clearFilters()">Xóa bộ lọc</button><button class="btn grow" onclick="App.close()">Xem ${n} sản phẩm</button></div>`);
+  },
   voice() {
     App.modal('<div class="center"><div class="faceid" style="border-radius:50%">🎙️</div><p>Đang nghe... Hãy nói tên sản phẩm</p></div>');
     setTimeout(() => { App.close(); S().q = 'cà chua'; App.save(); App.go('search'); App.toast('Đã nhận: "cà chua"'); }, 1600);
@@ -1076,26 +1090,25 @@ const screens = {
     title: 'Tìm kiếm', tab: 'search', desc: 'c6',
     suggest() {
       const q = norm(S().q);
-      if (!q) return `<div class="small muted">Tìm gần đây</div><div class="chips mt">${['bí đỏ', 'cá hồi', 'yến mạch', 'rau ăn lá'].map((x) => `<button class="chip" onclick="$('#sr-in').value='${x}';C.searchInput('${x}')">${x}</button>`).join('')}</div>`;
+      if (!q) return `<div class="small muted">Tìm gần đây</div><div class="chips wrap mt">${['bí đỏ', 'cá hồi', 'yến mạch', 'rau ăn lá'].map((x) => `<button class="chip" onclick="$('#sr-in').value='${x}';C.searchInput('${x}')">${x}</button>`).join('')}</div>`;
       const m = DB.data.products.filter((p) => norm(p.name).includes(q)).slice(0, 4);
       return m.length ? m.map((p) => `<div class="li tap" onclick="App.go('product/${p.sku}')"><span>${icon('search')}</span><span class="grow">${esc(p.name)}</span></div>`).join('') : '';
     },
-    results() {
+    list() {
       const q = norm(S().q); const f = S().filters;
       const ORIGIN = { lt: 'Long Thành', hn: 'Organica Hà Nội', lk: 'liên kết', nk: 'Nhập khẩu' };
-      let list = DB.data.products.filter((p) => (!q || norm(p.name + ' ' + p.origin + ' ' + p.label).includes(q)) && (!f.label || p.label === f.label) && (!f.origin || p.origin.includes(ORIGIN[f.origin])) && (!f.stock || p.stock > 0));
+      let list = DB.data.products.filter((p) => (!q || norm(p.name + ' ' + p.origin + ' ' + p.label).includes(q)) && (!f.label || p.label === f.label) && (!f.origin || p.origin.includes(ORIGIN[f.origin])) && (!f.stock || p.stock > 0) && (!f.cat || p.cat === f.cat));
       if (f.sort === 'asc') list.sort((a, b) => a.price - b.price); if (f.sort === 'desc') list.sort((a, b) => b.price - a.price);
-      return `<p class="small muted">${list.length} sản phẩm</p><div class="pgrid">${list.map(pcard).join('')}</div>`;
+      return list;
+    },
+    results() {
+      const list = this.list(); const nf = Object.values(S().filters).filter(Boolean).length;
+      return `<div class="row between"><span class="small muted">${list.length} sản phẩm</span><button class="btn sm ${nf ? '' : 'ghost'}" onclick="C.openFilters()">⚙️ Bộ lọc${nf ? ` (${nf})` : ''}</button></div><div class="pgrid mt">${list.map(pcard).join('')}</div>`;
     },
     render() {
-      const f = S().filters;
-      const ch = (k, v, l) => `<button class="chip ${f[k] === v ? 'on' : ''}" onclick="C.setFilter('${k}','${v}')">${l}</button>`;
-      return `<div class="search">${icon('search')}<input id="sr-in" placeholder="Rau, thịt, gia vị, mỹ phẩm..." value="${esc(S().q)}" oninput="C.searchInput(this.value)"><button class="ic" onclick="C.voice()" aria-label="Tìm bằng giọng nói">🎙️</button><button class="ic" onclick="C.scan()" aria-label="Quét mã vạch">▥</button></div>
+      return `<div class="search">${icon('search')}<input id="sr-in" placeholder="Rau, thịt, gia vị, mỹ phẩm..." value="${esc(S().q)}" oninput="C.searchInput(this.value)"><button class="clear" onclick="C.clearSearch()" aria-label="Xóa nội dung tìm kiếm">✕</button><button class="ic" onclick="C.voice()" aria-label="Tìm bằng giọng nói">🎙️</button><button class="ic" onclick="C.scan()" aria-label="Quét mã vạch">▥</button></div>
         <div id="sr-suggest" class="mt">${this.suggest()}</div>
-        <div class="chips wrap mt">${['USDA Organic', 'EU Organic', 'Canh tác hữu cơ', 'Thu hái tự nhiên', 'Đặc sản vùng cao'].map((l) => ch('label', l, l)).join('')}</div>
-        <div class="chips wrap mt">${ch('origin', 'lt', 'Nông trại Long Thành')}${ch('origin', 'hn', 'Nông trại Hà Nội')}${ch('origin', 'lk', 'Nông trại liên kết')}${ch('origin', 'nk', 'Nhập khẩu')}</div>
-        <div class="chips wrap mt mb">${ch('sort', 'asc', 'Giá thấp → cao')}${ch('sort', 'desc', 'Giá cao → thấp')}${ch('stock', '1', 'Còn hàng')}</div>
-        <div id="sr-results">${this.results()}</div>`;
+        <div id="sr-results" class="mt">${this.results()}</div>`;
     },
   },
   product: {
