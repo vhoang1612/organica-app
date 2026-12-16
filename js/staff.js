@@ -318,7 +318,7 @@ const SFLOW = [['s1', 'me', 'Đăng nhập & phân quyền'], ['s2', 'dashboard'
 const sscreens = {
   login: {
     header: false, tabs: false, desc: 's1',
-    render: () => `<div class="welcome"><div class="row gap" style="justify-content:center"><span class="logo-mark" style="width:44px;height:44px;background:var(--pri)">O</span><div><b style="font-size:19px">Organica Staff</b><div class="small muted">Hệ thống quản trị nội bộ</div></div></div>
+    render: () => `<div class="welcome"><div class="row gap" style="justify-content:center"><img class="brand-logo sm" src="assets/brand/logo.png" alt="Organica"><div><b style="font-size:19px">Staff</b><div class="small muted">Hệ thống quản trị nội bộ</div></div></div>
       <div class="mt2"><div class="field"><label>Vai trò</label><select id="st-role" class="input" onchange="A.pickRole(this.value)">${Object.entries(ROLES).map(([k, r]) => `<option value="${k}" ${k === (T().pendingRole || 'super') ? 'selected' : ''}>${r.name}</option>`).join('')}</select></div>
       <div class="field"><label>Tên đăng nhập nội bộ</label><input id="st-user" class="input" value="${ROLES[T().pendingRole || 'super'].user}"></div>
       <div class="field"><label>Mật khẩu</label><input id="st-pass" class="input" type="password" value="organica@2026"></div>
