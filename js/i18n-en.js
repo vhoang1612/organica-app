@@ -490,6 +490,8 @@ window.I18N_EN = {
   "Đã lưu hồ sơ gia đình": "Family profile saved",
   "mua hàng": "shop",
   "{0} tạm hết hàng": "{0} temporarily out of stock",
+  "{0}: chỉ còn {1} sản phẩm trong kho": "{0}: only {1} left in stock",
+  "{0} sản phẩm đã giảm số lượng về mức tồn kho": "{0} item(s) reduced to the available stock",
   "Đã thêm {0} vào giỏ": "Added {0} to cart",
   "Cần đơn từ {0}": "Requires an order from {0}",
   "Chỉ áp dụng cho đơn theo thực đơn tuần": "Only for weekly meal-plan orders",

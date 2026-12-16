@@ -16,6 +16,8 @@ Object.entries(ctx.window.I18N_EN).forEach(([vi, en]) => { if (!en.trim() || ph(
   ['CSKH & đánh giá, Đơn hàng & chia đợt', 'Customer care & reviews, Orders & deliveries'],
   ['Xin chào Nguyễn Minh Anh', 'Hello Nguyễn Minh Anh'],
   ['Thêm vào giỏ · 35.000đ', 'Add to cart · 35.000đ'],
+  ['Xoài cát Hòa Lộc: chỉ còn 3 sản phẩm trong kho', 'Hoa Loc mangoes: only 3 left in stock'],
+  ['2 sản phẩm đã giảm số lượng về mức tồn kho', '2 item(s) reduced to the available stock'],
   ['Chữ chưa có trong bảng', 'Chữ chưa có trong bảng'],
 ].forEach(([vi, want]) => { const got = I18N.t(vi); if (got !== want) fail.push(`"${vi}" → "${got}", cần "${want}"`); });
 console.log(fail.length ? 'LỖI:\n' + fail.join('\n') : `OK: ${Object.keys(ctx.window.I18N_EN).length} chuỗi dịch`);

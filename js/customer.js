@@ -245,13 +245,29 @@ const C = {
   add(sku, n = 1, silent) {
     if (!C.need('mua hàng')) return;
     const p = P(sku);
-    if (p.stock <= 0) { App.toast(`${p.name} tạm hết hàng`); return; }
+    if (p.stock <= 0) { if (!silent) App.toast(`${p.name} tạm hết hàng`); return 1; }
     const it = S().cart[sku] || (S().cart[sku] = { single: 0, menu: 0, firstDay: 0 });
-    it.single += n; App.save();
-    if (!silent) { App.toast(`Đã thêm ${p.name} vào giỏ`); App.refresh(); }
+    it.single += n; const cut = C.cap(sku); App.save();
+    if (!silent) { App.toast(cut ? `${p.name}: chỉ còn ${p.stock} sản phẩm trong kho` : `Đã thêm ${p.name} vào giỏ`); App.refresh(); }
+    return cut;
+  },
+  // Không cho đặt quá tồn kho: cắt phần mua lẻ trước, rồi phần từ thực đơn. Trả 1 nếu đã phải cắt.
+  cap(sku) {
+    const it = S().cart[sku]; if (!it) return 0;
+    const over = it.single + it.menu - Math.max(0, P(sku).stock); if (over <= 0) return 0;
+    const s = Math.min(it.single, over); it.single -= s; it.menu -= over - s;
+    if (it.single + it.menu <= 0) delete S().cart[sku];
+    return 1;
+  },
+  capAll() {
+    const n = Object.keys(S().cart).reduce((k, sku) => k + C.cap(sku), 0);
+    if (n) { App.save(); App.toast(`${n} sản phẩm đã giảm số lượng về mức tồn kho`); }
+    return n;
   },
   qty(sku, d) {
     const it = S().cart[sku]; if (!it) return;
+    const p = P(sku);
+    if (d > 0 && it.single + it.menu >= p.stock) { C.cap(sku); App.save(); App.toast(`${p.name}: chỉ còn ${Math.max(0, p.stock)} sản phẩm trong kho`); App.refresh(); return; }
     if (d > 0) it.single++; else if (it.single > 0) it.single--; else if (it.menu > 0) it.menu--;
     if (it.single + it.menu <= 0) delete S().cart[sku];
     App.save(); App.refresh();
@@ -295,6 +311,7 @@ const C = {
   },
   checkout() {
     if (!C.need('đặt hàng')) return;
+    if (C.capAll()) { App.refresh(); if (!cartCount()) return; }
     if (!cartCount()) { App.toast('Giỏ hàng đang trống'); return; }
     App.go('checkout');
   },
@@ -312,6 +329,7 @@ const C = {
     const v = S().vat;
     if (v && (!v.company || !/^\d{10}(\d{3})?$/.test(v.tax) || !/\S+@\S+\.\S+/.test(v.email))) { App.toast('Kiểm tra lại thông tin hóa đơn VAT (MST 10 hoặc 13 số)'); return; }
     if (S().delivery.list.some((x) => x.date < todayIso())) { C.setDeliveries(S().delivery.k); }
+    if (C.capAll()) { App.go(cartCount() ? 'checkout' : 'cart'); return; } // tồn kho đổi trong lúc khách đang ở trang thanh toán
     C.pay = { method: S().payMethod, step: 'start', tries: 0, code: 'OG' + String(10302 + DB.data.orders.length).slice(-5) };
     App.go('pay/' + S().payMethod);
   },
@@ -410,7 +428,7 @@ const C = {
     rows.forEach((x) => { const it = S().cart[x.sku] || (S().cart[x.sku] = { single: 0, menu: 0, firstDay: 0 }); it.menu = x.packs; it.firstDay = x.firstDay; });
     Object.keys(S().cart).forEach((k) => { if (!S().cart[k].single && !S().cart[k].menu) delete S().cart[k]; });
     if (S().delivery.k === 1) C.setDeliveries(2);
-    App.save(); App.toast(`Đã thêm ${rows.length} sản phẩm vào giỏ`); App.go('cart');
+    App.save(); if (!C.capAll()) App.toast(`Đã thêm ${rows.length} sản phẩm vào giỏ`); App.go('cart');
   },
   togglePantry(sku) { const l = S().pantry; l.includes(sku) ? l.splice(l.indexOf(sku), 1) : l.push(sku); C.fridgeShown = false; App.save(); App.refresh(); },
   addPantryText() {
@@ -422,14 +440,14 @@ const C = {
   buyMissing(rid) {
     if (!C.need('mua hàng')) return;
     const r = DB.recipe(rid);
-    r.ing.filter((i) => !S().pantry.includes(i.sku)).forEach((i) => C.add(i.sku, Math.ceil((i.qty * S().profile.people) / P(i.sku).pack), true));
-    App.toast('Đã thêm nguyên liệu còn thiếu vào giỏ'); App.refresh();
+    const cut = r.ing.filter((i) => !S().pantry.includes(i.sku)).filter((i) => C.add(i.sku, Math.ceil((i.qty * S().profile.people) / P(i.sku).pack), true)).length;
+    App.toast(cut ? `${cut} sản phẩm đã giảm số lượng về mức tồn kho` : 'Đã thêm nguyên liệu còn thiếu vào giỏ'); App.refresh();
   },
   buyRecipe(rid) {
     if (!C.need('mua hàng')) return;
     const n = C.recipePeople || S().profile.people;
-    DB.recipe(rid).ing.forEach((i) => C.add(i.sku, Math.ceil((i.qty * n) / P(i.sku).pack), true));
-    App.toast('Đã thêm nguyên liệu vào giỏ'); App.refresh();
+    const cut = DB.recipe(rid).ing.filter((i) => C.add(i.sku, Math.ceil((i.qty * n) / P(i.sku).pack), true)).length;
+    App.toast(cut ? `${cut} sản phẩm đã giảm số lượng về mức tồn kho` : 'Đã thêm nguyên liệu vào giỏ'); App.refresh();
   },
   favRecipe(id) { if (!C.need('lưu món yêu thích')) return; const l = S().favRecipes; l.includes(id) ? l.splice(l.indexOf(id), 1) : l.push(id); App.save(); App.refresh(); },
   favProduct(sku) { if (!C.need('lưu sản phẩm yêu thích')) return; const l = S().favProducts; l.includes(sku) ? l.splice(l.indexOf(sku), 1) : l.push(sku); App.save(); App.refresh(); },
@@ -442,7 +460,7 @@ const C = {
   timerDone() { C.timer = null; App.toast('⏰ Hết giờ! Chuyển sang bước tiếp theo nhé.'); App.refresh(); },
 
   // Đơn hàng
-  reorder(id) { DB.order(id).items.forEach((i) => C.add(i.sku, i.qty, true)); App.toast('Đã thêm lại các sản phẩm vào giỏ'); App.go('cart'); },
+  reorder(id) { const cut = DB.order(id).items.filter((i) => C.add(i.sku, i.qty, true)).length; App.toast(cut ? `${cut} sản phẩm đã giảm số lượng về mức tồn kho` : 'Đã thêm lại các sản phẩm vào giỏ'); App.go('cart'); },
   cancelOrder(id) {
     App.confirm('Hủy đơn này? Tiền đã thanh toán sẽ được hoàn về phương thức ban đầu.', () => {
       const o = DB.order(id); o.cancelled = true; o.deliveries.forEach((d) => (d.cancelled = true));
