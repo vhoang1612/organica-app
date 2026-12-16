@@ -146,6 +146,14 @@ h1, h2, h3, h4 { margin: 0; line-height: 1.25; }
 .pimg.sm { width: 52px; flex: none; border-radius: 10px; } .pimg.sm span { font-size: 26px; }
 .pimg.xs { width: 40px; flex: none; border-radius: 9px; } .pimg.xs span { font-size: 20px; }
 .pimg.xxs { display: inline-grid; width: 24px; flex: none; border-radius: 6px; vertical-align: middle; margin-right: 2px; } .pimg.xxs span { font-size: 14px; }
+.pimg.wide { width: 100%; aspect-ratio: 16/9; } .pimg.wide span { font-size: 64px; }
+.pimg.sm, .pimg.xs, .pimg.xxs { outline: 1px solid var(--line); outline-offset: -1px; }
+.ptiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ptile { position: relative; display: flex; flex-direction: column; gap: 5px; min-width: 0; padding: 6px; border: 2px solid transparent; border-radius: 12px; background: var(--card); box-shadow: var(--shadow); font: inherit; font-size: 12px; font-weight: 600; line-height: 1.25; color: inherit; text-align: center; cursor: pointer; }
+.ptile .pimg { width: 100%; border-radius: 9px; }
+.ptile .nm { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; min-height: 2.5em; }
+.ptile.on { border-color: var(--pri); }
+.ptile.on::after { content: '✓'; position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--pri); color: #fff; font-size: 12px; display: grid; place-items: center; }
 .pimg.hero { border-radius: 0; aspect-ratio: 4/3; } .pimg.hero span { font-size: 110px; }
 .pgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .pcard { background: var(--card); border-radius: 14px; padding: 8px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 6px; cursor: pointer; position: relative; }
@@ -209,7 +217,7 @@ h1, h2, h3, h4 { margin: 0; line-height: 1.25; }
 .note-box { background: var(--pri-l); border-radius: 14px; padding: 12px 14px; font-size: 13px; }
 .note-box ul { margin: 6px 0 0; padding-left: 18px; }
 .sticky-foot { position: sticky; bottom: -24px; margin: 16px -16px -24px; padding: 12px 16px 16px; background: linear-gradient(transparent, var(--bg) 25%); }
-.cook-step { font-size: 22px; font-weight: 600; line-height: 1.4; margin: 20px 0; }
+.cook-step { overflow-wrap: break-word; font-size: 22px; font-weight: 600; line-height: 1.4; margin: 20px 0; }
 .progress { height: 6px; background: var(--line); border-radius: 6px; overflow: hidden; }
 .progress i { display: block; height: 100%; background: var(--pri); border-radius: 6px; transition: width .3s; }
 .timer { font-size: 44px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; color: var(--pri); }
