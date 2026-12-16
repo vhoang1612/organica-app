@@ -167,7 +167,7 @@
   orders[3].vat = { company: 'Công ty TNHH Hà Linh', tax: '0312345678', email: 'ketoan@halinh.vn', sent: false };
 
   window.SEED = {
-    version: 1,
+    version: 2,
     products, recipes, customers, orders,
     vouchers: [
       { code: 'CHAOBAN', name: 'Giảm 15% đơn đầu tiên', type: 'percent', value: 15, max: 100000, min: 200000, rule: 'first', active: true, expires: iso(30) },
@@ -176,10 +176,14 @@
       { code: 'VIPGOLD', name: 'Giảm 10% cho hạng Gold trở lên', type: 'percent', value: 10, max: 150000, min: 300000, rule: 'vip', active: true, expires: iso(20) },
     ],
     flash: { start: '10:00', end: '22:00', items: [{ sku: 'TR04', pct: 25 }, { sku: 'RAU14', pct: 30 }, { sku: 'RAU02', pct: 20 }, { sku: 'TR01', pct: 15 }] },
+    // Banner trang chủ: bấm vào mở danh sách các SKU trong `skus`. Ảnh nằm ở assets/banners.
     banners: [
-      { id: 'B1', title: 'Rau củ mùa đông', sub: 'Bí đỏ, cải ngọt vừa thu hoạch tại Long Thành', emoji: '🎃', color: '#e8743b', active: true },
-      { id: 'B2', title: 'Lên thực đơn tuần với AI', sub: 'Giảm 50.000đ cho đơn theo thực đơn', emoji: '🤖', color: '#2f6b3c', active: true },
-      { id: 'B3', title: 'Hàng mới nhập', sub: 'Táo Envy New Zealand, trà Shan tuyết Hà Giang', emoji: '🍎', color: '#b23a48', active: true },
+      { id: 'B1', title: 'Rau sạch Organica chuẩn quốc tế', sub: 'Từ trang trại hữu cơ chuẩn quốc tế', img: 'assets/banners/rau-sach.jpg', emoji: '🥬', color: '#2f6b3c', active: true,
+        skus: ['RAU01', 'RAU02', 'RAU17', 'RAU14', 'RAU21', 'RAU22', 'RAU08', 'RAU06', 'RAU03', 'RAU04', 'RAU05', 'RAU13', 'RAU16', 'RAU15', 'RAU09', 'RAU07', 'RAU20', 'RAU12', 'RAU11', 'RAU18'] },
+      { id: 'B2', title: 'Các sản phẩm nổi bật', sub: 'Mùa nào thức ấy: gạo, hạt, trà và mật ong hữu cơ', img: 'assets/banners/noi-bat.jpg', emoji: '🌾', color: '#7a9a7e', active: true,
+        skus: ['KH09', 'KH01', 'KH06', 'KH12', 'KH07', 'KH05', 'KH14', 'KH02'] },
+      { id: 'B3', title: 'Sản phẩm mới', sub: 'Tinh chọn từ những vùng đất nguyên sơ', img: 'assets/banners/san-pham-moi.jpg', emoji: '✨', color: '#8a6a4f', active: true,
+        skus: ['KH07', 'TR03', 'RAU16', 'KH06', 'KH12', 'KH13', 'CS04'] },
     ],
     posts: [
       { id: 'P1', title: '5 cách bảo quản rau hữu cơ tươi lâu', status: 'published', date: iso(-5) },
