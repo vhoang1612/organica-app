@@ -585,7 +585,7 @@ const screens = {
   welcome: {
     header: false, tabs: false, desc: 'c1',
     render: () => `<div class="welcome">
-      <div class="row gap" style="justify-content:center"><span class="logo-mark" style="width:40px;height:40px;font-size:22px">O</span><b style="font-size:20px">Organica</b></div>
+      <img class="brand-logo" src="assets/brand/logo.png" alt="Organica">
       <div class="hero-emo">🥬🍅🥕</div>
       <h2>Ăn sạch dễ hơn mỗi tuần</h2>
       <p class="tagline">Lên thực đơn với AI, mua đúng lượng cần dùng, giao tươi theo lịch nấu của bạn.</p>
@@ -658,7 +658,7 @@ const screens = {
       <div class="cta mt" onclick="App.go('ai')"><span style="font-size:32px">🤖</span><div><b>Lên thực đơn tuần này</b><span>AI gợi ý theo hồ sơ gia đình và đồ có sẵn trong tủ</span></div><span class="go">→</span></div>
       ${plan ? `<div class="card tap mt row gap" onclick="App.go('today')"><span style="font-size:26px">👩‍🍳</span><div class="grow"><b>Hôm nay nấu gì?</b><div class="small muted">${plan.items.filter((i) => i.day === 0).map((i) => DB.recipe(i.rid).name).join(' · ')}</div></div><span class="chev">›</span></div>` : ''}
       <div class="sec-title"><h3>Danh mục</h3></div>
-      <div class="cats">${Object.entries(CAT).map(([k, v]) => `<button onclick="App.go('category/${k}')"><span>${{ fresh: '🥬', dry: '🌾', care: '🧴' }[k]}</span>${v}</button>`).join('')}</div>
+      <div class="cats">${Object.entries(CAT).map(([k, v]) => `<button onclick="App.go('category/${k}')"><span>${{ fresh: '🥬', dry: '🌾', care: '🧴' }[k]}<img src="assets/categories/${k}.jpg" alt="" onerror="this.remove()"></span>${v}</button>`).join('')}</div>
       <div class="sec-title"><h3>⚡ Flash Sale hàng tươi</h3><span class="small">Kết thúc sau <b class="countdown" data-end="${new Date().setHours(22, 0, 0, 0)}">--:--</b></span></div>
       <div class="hscroll">${d.flash.items.map((f) => pcard(P(f.sku))).join('')}</div>
       <div class="sec-title"><h3>🍂 Theo mùa</h3><a onclick="App.go('category/fresh')">Xem tất cả</a></div>

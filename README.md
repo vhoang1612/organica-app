@@ -34,6 +34,8 @@ rồi mở `http://localhost:3000` (hoặc `http://localhost:8000`).
 | `css/style.css` | Giao diện |
 | `assets/products/` | Ảnh sản phẩm, đặt tên theo mã SKU, ví dụ `RAU05.jpg` |
 | `assets/payments/` | Logo phương thức thanh toán |
+| `assets/categories/` | Ảnh danh mục ở trang chủ: `fresh.jpg`, `dry.jpg`, `care.jpg` |
+| `assets/brand/logo.png` | Logo Organica ở màn hình đăng nhập |
 
 ## Sửa sản phẩm và ảnh không cần code
 
