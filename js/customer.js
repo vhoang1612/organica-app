@@ -654,7 +654,7 @@ const screens = {
       const plan = S().plan;
       return `<div class="row between" style="padding-top:8px"><div><div class="small muted">Xin chào${c ? '' : ', khách'}</div><b style="font-size:19px">${c ? esc(c.name.split(' ').pop()) + ' 👋' : 'Organica 🌱'}</b></div><div class="row gap"><button class="ic" onclick="App.go('notifications')" aria-label="Thông báo">${icon('bell')}</button></div></div>
       <div class="search mt" onclick="App.go('search')">${icon('search')}<input placeholder="Tìm trong 1.000+ sản phẩm hữu cơ" readonly><button class="ic" onclick="event.stopPropagation();C.voice()" aria-label="Tìm bằng giọng nói">🎙️</button><button class="ic" onclick="event.stopPropagation();C.scan()" aria-label="Quét mã">▥</button></div>
-      <div class="banners mt">${d.banners.filter((b) => b.active).map((b) => `<div class="banner" style="background:${b.color}" onclick="App.go('${b.id === 'B2' ? 'ai' : 'search'}')"><div class="grow"><h3>${esc(b.title)}</h3><p>${esc(b.sub)}</p></div><span class="big">${b.emoji}</span></div>`).join('')}</div>
+      <div class="banners mt">${d.banners.filter((b) => b.active).map((b) => `<div class="banner${b.img ? ' pic' : ''}" style="background:${b.color}" onclick="App.go('${b.skus ? 'banner/' + b.id : 'search'}')">${b.img ? `<img src="${esc(b.img)}" alt="${esc(b.title)}">` : `<div class="grow"><h3>${esc(b.title)}</h3><p>${esc(b.sub)}</p></div><span class="big">${b.emoji}</span>`}</div>`).join('')}</div>
       <div class="cta mt" onclick="App.go('ai')"><span style="font-size:32px">🤖</span><div><b>Lên thực đơn tuần này</b><span>AI gợi ý theo hồ sơ gia đình và đồ có sẵn trong tủ</span></div><span class="go">→</span></div>
       ${plan ? `<div class="card tap mt row gap" onclick="App.go('today')"><span style="font-size:26px">👩‍🍳</span><div class="grow"><b>Hôm nay nấu gì?</b><div class="small muted">${plan.items.filter((i) => i.day === 0).map((i) => DB.recipe(i.rid).name).join(' · ')}</div></div><span class="chev">›</span></div>` : ''}
       <div class="sec-title"><h3>Danh mục</h3></div>
@@ -673,6 +673,14 @@ const screens = {
   category: {
     title: (cat) => CAT[cat], back: true, tab: 'home', desc: 'c3',
     render: (cat) => `<div class="pgrid">${DB.data.products.filter((p) => p.cat === cat).map(pcard).join('')}</div>`,
+  },
+  banner: {
+    title: (id) => esc(DB.data.banners.find((b) => b.id === id)?.title || 'Sản phẩm'), back: true, tab: 'home', desc: 'c3',
+    render: (id) => {
+      const b = DB.data.banners.find((x) => x.id === id);
+      const list = (b?.skus || []).map(P).filter(Boolean);
+      return `${b?.sub ? `<p class="small muted">${esc(b.sub)}</p>` : ''}<div class="pgrid">${list.map(pcard).join('')}</div>`;
+    },
   },
   ai: {
     title: 'Trợ lý thực đơn AI', back: true, tab: 'menu', desc: 'ai', cls: 'chatbody',

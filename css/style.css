@@ -167,6 +167,8 @@ h1, h2, h3, h4 { margin: 0; line-height: 1.25; }
 .banner .big { font-size: 54px; flex: none; }
 .banners { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
 .banners .banner { flex: 0 0 92%; scroll-snap-align: center; }
+.banner.pic { padding: 0; min-height: 0; aspect-ratio: 720 / 420; overflow: hidden; }
+.banner.pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .cta { background: linear-gradient(135deg, var(--green), #4f8d3b); color: #fff; border-radius: 18px; padding: 16px; display: flex; gap: 12px; align-items: center; cursor: pointer; }
 .cta b { font-size: 16px; display: block; }
 .cta span { font-size: 12.5px; opacity: .9; }

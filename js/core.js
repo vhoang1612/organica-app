@@ -53,6 +53,8 @@ const DB = {
   load() {
     let d = null;
     try { d = JSON.parse(localStorage.getItem(this.KEY)); } catch (e) { /* dữ liệu hỏng thì dùng lại mặc định */ }
+    // Bản 1 → 2 chỉ đổi banner trang chủ: giữ nguyên đơn hàng, giỏ hàng... đã lưu.
+    if (d && d.version === 1) { d.banners = structuredClone(SEED.banners); d.version = 2; }
     this.data = d && d.version === SEED.version ? d : structuredClone(SEED);
     return this.data;
   },
