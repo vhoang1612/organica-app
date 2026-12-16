@@ -70,7 +70,7 @@ h1, h2, h3, h4 { margin: 0; line-height: 1.25; }
 .ic { width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--card); display: grid; place-items: center; font-size: 18px; box-shadow: var(--shadow); flex: none; position: relative; }
 .ic.back { font-size: 26px; line-height: 1; padding-bottom: 3px; }
 .ic .badge { top: -3px; right: -3px; }
-.body { flex: 1; overflow-y: auto; padding: 4px 16px 24px; scrollbar-width: none; }
+.body { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 4px 16px 24px; scrollbar-width: none; }
 .body::-webkit-scrollbar { display: none; }
 .body.flush { padding: 0; }
 .tabbar { flex: none; display: flex; background: var(--card); border-top: 1px solid var(--line); padding: 6px 4px 14px; }
@@ -108,6 +108,8 @@ h1, h2, h3, h4 { margin: 0; line-height: 1.25; }
 .card.tap { cursor: pointer; }
 .chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
 .chips.wrap { flex-wrap: wrap; overflow: visible; }
+.chips.wrap .chip { white-space: normal; max-width: 100%; text-align: left; }
+.chips .tag { flex: none; }
 .chip { flex: none; border: 1px solid var(--line); background: var(--card); border-radius: 99px; padding: 7px 12px; font-size: 13px; font-weight: 500; white-space: nowrap; }
 .chip.on { background: var(--pri); border-color: var(--pri); color: #fff; }
 .tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 99px; background: var(--pri-l); color: var(--pri); white-space: nowrap; }
