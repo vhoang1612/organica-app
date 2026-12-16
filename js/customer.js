@@ -821,7 +821,7 @@ const screens = {
       const q = norm(S().q);
       if (!q) return `<div class="small muted">Tìm gần đây</div><div class="chips mt">${['bí đỏ', 'cá hồi', 'yến mạch', 'rau ăn lá'].map((x) => `<button class="chip" onclick="$('#sr-in').value='${x}';C.searchInput('${x}')">${x}</button>`).join('')}</div>`;
       const m = DB.data.products.filter((p) => norm(p.name).includes(q)).slice(0, 4);
-      return m.length ? m.map((p) => `<div class="li tap" onclick="App.go('product/${p.sku}')"><span>${icon('search')}</span><span class="grow"><span class="t">${esc(p.name)}</span><br><span class="s">${CAT[p.cat]}</span></span></div>`).join('') : '';
+      return m.length ? m.map((p) => `<div class="li tap" onclick="App.go('product/${p.sku}')"><span>${icon('search')}</span><span class="grow">${esc(p.name)}</span></div>`).join('') : '';
     },
     results() {
       const q = norm(S().q); const f = S().filters;
