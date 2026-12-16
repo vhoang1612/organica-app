@@ -33,6 +33,26 @@ function skusOf(o, d) {
   return d.no === 1 ? [...all.filter((s) => !PR(s).perish), ...per.slice(0, half)] : per.slice(half);
 }
 const tabsRow = (key, items) => `<div class="chips">${items.map(([k, l]) => `<button class="chip ${T()[key] === k ? 'on' : ''}" onclick="T().${key}='${k}';App.save();App.refresh()">${l}</button>`).join('')}</div>`;
+// Số liệu dashboard theo từng ngày: nền mock cố định theo ngày (seed = ngày) cộng đơn thật đã tạo trong ngày đó,
+// nên Hôm nay / 7 ngày / 30 ngày và biểu đồ luôn cộng ra cùng một con số.
+const seedRnd = (n) => { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); };
+const DAY_F = [1.2, 0.9, 0.94, 0.97, 1.0, 1.08, 1.18]; // CN..T7: cuối tuần mua nhiều hơn
+const dashDay = (ago) => {
+  const d = new Date(Date.now() - ago * 864e5); const key = localDate(d); const n = +key.replace(/-/g, '');
+  const os = DB.data.orders.filter((o) => localDate(new Date(o.created)) === key);
+  const live = os.filter((o) => !o.cancelled);
+  const base = 18.45e6 * DAY_F[d.getDay()] * (0.88 + 0.24 * seedRnd(n));
+  const baseCnt = Math.round(base / (415000 + 50000 * seedRnd(n + 1)));
+  return { d, key, os: live, base, rev: base + live.reduce((s, o) => s + o.total, 0), cnt: baseCnt + live.length, baseCnt,
+    menu: baseCnt * (0.44 + 0.12 * seedRnd(n + 2)) + live.filter((o) => o.type === 'menu').length,
+    p2c: 33 + 9 * seedRnd(n + 3), back: 57 + 9 * seedRnd(n + 4),
+    cancel: baseCnt * (0.012 + 0.02 * seedRnd(n + 5)) + os.filter((o) => o.cancelled).length,
+    fresh: baseCnt * (0.003 + 0.01 * seedRnd(n + 6)) + os.filter((o) => o.returnReq).length };
+};
+// Gộp các ngày thành một kỳ; tỉ lệ % tính theo số đơn để khớp với KPI.
+const dashSum = (days) => { const t = days.reduce((a, x) => { ['rev', 'cnt', 'menu', 'cancel', 'fresh'].forEach((k) => (a[k] += x[k])); a.p2c += x.p2c * x.cnt; a.back += x.back * x.cnt; return a; }, { rev: 0, cnt: 0, menu: 0, cancel: 0, fresh: 0, p2c: 0, back: 0 });
+  return { rev: t.rev, cnt: t.cnt, aov: t.rev / t.cnt, menu: (t.menu / t.cnt) * 100, p2c: t.p2c / t.cnt, back: t.back / t.cnt, cancel: (t.cancel / (t.cnt + t.cancel)) * 100, fresh: (t.fresh / t.cnt) * 100 };
+};
 
 const A = {
   login() {
@@ -344,8 +364,8 @@ const sscreens = {
       const low = d.products.filter((p) => p.stock < 30).length;
       const exp = d.products.filter((p) => p.batches.some((b) => b.qty > 0 && daysLeft(b.exp) <= 1)).length;
       const tk = d.tickets.filter((t) => t.status !== 'resolved').length;
-      const todayRev = os.filter((o) => localDate(new Date(o.created)) === today() && !o.cancelled).reduce((s, o) => s + o.total, 0);
-      return `<div class="hdr-band"><div class="row between"><span class="rolebadge">👤 ${esc(T().user)} · ${role().name}</span></div><div class="kpis mt">${kpi('Doanh thu hôm nay', fmt(todayRev + 18450000), '+12% so với hôm qua')}${kpi('Đơn chờ xác nhận', pending, pending ? 'cần xử lý' : 'đã xử lý hết')}</div></div>
+      const t0 = dashDay(0).rev; const dv = Math.round(((t0 - dashDay(1).rev) / dashDay(1).rev) * 100);
+      return `<div class="hdr-band"><div class="row between"><span class="rolebadge">👤 ${esc(T().user)} · ${role().name}</span></div><div class="kpis mt">${kpi('Doanh thu hôm nay', fmt(t0), `${dv >= 0 ? '+' : ''}${dv}% so với hôm qua`, dv < 0)}${kpi('Đơn chờ xác nhận', pending, pending ? 'cần xử lý' : 'đã xử lý hết')}</div></div>
         <div class="sec-title" style="margin-top:0"><h3>Chức năng</h3><span class="small muted">${role().mods.length}/${Object.keys(MODS).length} được cấp quyền</span></div>
         <div class="mod-grid">${Object.entries(MODS).map(([k, [e, l]]) => `<button class="${can(k) ? '' : 'locked'}" onclick="${can(k) ? `App.go('${k}')` : `App.toast('Vai trò ${role().name} không có quyền: ${l}')`}"><span>${e}</span>${l}</button>`).join('')}</div>
         <div class="sec-title"><h3>Cần chú ý</h3></div>
@@ -357,19 +377,37 @@ const sscreens = {
     render: () => {
       const per = T().period; const k = { day: 1, week: 7, month: 30 }[per];
       const os = DB.data.orders.filter((o) => !o.cancelled);
-      const rev = 18450000 * k * (per === 'month' ? 0.96 : 1) + os.reduce((s, o) => s + o.total, 0);
-      const cnt = Math.round(42 * k) + os.length;
-      const menuShare = Math.round((os.filter((o) => o.type === 'menu').length / Math.max(1, os.length)) * 30 + 34);
-      const days = [...Array(7).keys()].map((i) => { const d = new Date(Date.now() - (6 - i) * 864e5); const real = os.filter((o) => localDate(new Date(o.created)) === localDate(d)).reduce((s, o) => s + o.total, 0); return { l: d.toLocaleDateString('vi-VN', { weekday: 'short' }), v: [15.2, 17.8, 16.1, 19.4, 21.0, 24.6, 18.4][i] * 1e6 + real }; });
-      const max = Math.max(...days.map((d) => d.v));
+      const days = [...Array(k * 2).keys()].map((i) => dashDay(k * 2 - 1 - i)); // kỳ trước + kỳ này
+      const cur = dashSum(days.slice(k)); const prev = dashSum(days.slice(0, k));
+      const pct = (a, b) => { const v = ((a - b) / b) * 100; return [(v >= 0 ? '+' : '') + v.toFixed(1).replace('.', ',') + '%', v < 0]; };
+      const pts = (a, b) => { const v = Math.round(a) - Math.round(b); return [(v >= 0 ? '+' : '') + v + ' điểm %', v < 0]; };
+      const vs = { day: 'so với hôm qua', week: 'so với 7 ngày trước', month: 'so với 30 ngày trước' }[per];
+      const today0 = days[days.length - 1];
+      let bars; let title;
+      if (per === 'day') {
+        // Theo khung 2 giờ, 6h–22h; đơn thật cộng vào khung giờ đã đặt.
+        const W = [0.06, 0.12, 0.14, 0.13, 0.09, 0.12, 0.2, 0.14];
+        bars = W.map((w, i) => ({ l: 6 + i * 2 + 'h', v: today0.base * w + today0.os.filter((o) => Math.min(7, Math.max(0, Math.floor((new Date(o.created).getHours() - 6) / 2))) === i).reduce((s, o) => s + o.total, 0) }));
+        title = 'Doanh thu hôm nay theo giờ';
+      } else if (per === 'week') {
+        bars = days.slice(k).map((x) => ({ l: x.d.toLocaleDateString('vi-VN', { weekday: 'short' }), v: x.rev }));
+        title = 'Doanh thu 7 ngày';
+      } else {
+        bars = [...Array(6).keys()].map((i) => { const g = days.slice(k + i * 5, k + i * 5 + 5); return { l: g[0].key.slice(8) + '/' + g[0].key.slice(5, 7), v: g.reduce((s, x) => s + x.rev, 0) }; });
+        title = 'Doanh thu 30 ngày (mỗi cột 5 ngày)';
+      }
+      const max = Math.max(...bars.map((d) => d.v));
+      const hi = per === 'day' ? Math.min(7, Math.max(0, Math.floor((new Date().getHours() - 6) / 2))) : bars.length - 1;
+      const menuShare = Math.round(cur.menu);
       const forecast = {};
       os.forEach((o) => o.deliveries.filter((d) => !d.cancelled && d.status !== 'delivered').forEach((d) => skusOf(o, d).forEach((s) => { const it = o.items.find((i) => i.sku === s); if (!it) return; const f = forecast[s] || (forecast[s] = { qty: 0, dates: new Set(), menu: 0 }); f.qty += it.qty; f.dates.add(d.date); if (o.type === 'menu') f.menu += it.qty; })));
       const rows = Object.entries(forecast).sort((a, b) => b[1].qty - a[1].qty).slice(0, 10);
       T()._forecast = rows.map(([s, f]) => [s, PR(s)?.name, f.qty, Math.ceil(f.qty * 1.15 + 20), [...f.dates].sort().join(' ')]);
       return `${tabsRow('period', [['day', 'Hôm nay'], ['week', '7 ngày'], ['month', '30 ngày']])}
-        <div class="kpis mt">${kpi('Doanh thu online', (rev / 1e6).toFixed(1) + ' tr', '+9,4%')}${kpi('Số đơn', cnt, '+6,1%')}${kpi('Giá trị TB/đơn (AOV)', fmt(rev / cnt), '+3,0%')}${kpi('Đơn theo thực đơn tuần', menuShare + '%', '+5 điểm %')}</div>
-        <div class="card mt"><div class="row between"><b>Doanh thu 7 ngày</b><span class="small muted">triệu đồng</span></div><div class="bars">${days.map((d, i) => `<div class="${i === 6 ? '' : 'dim'}"><b>${(d.v / 1e6).toFixed(1)}</b><i style="height:${(d.v / max) * 100}%"></i><span>${d.l}</span></div>`).join('')}</div></div>
-        <div class="card"><b>Hiệu quả</b>${[['Chuyển đổi Plan-to-Cart', 38], ['Tỉ lệ khách quay lại', 62], ['Đơn theo thực đơn tuần', menuShare], ['Tỉ lệ hủy đơn', +((DB.data.orders.filter((o) => o.cancelled).length / DB.data.orders.length) * 100 + 1.2).toFixed(1)], ['Trả hàng tươi', +((DB.data.orders.filter((o) => o.returnReq).length / DB.data.orders.length) * 100).toFixed(1)]].map(([l, v]) => `<div class="meter"><span class="lbl small">${l}</span><span class="bar"><i style="width:${Math.min(100, v)}%"></i></span><b>${v}%</b></div>`).join('')}</div>
+        <div class="kpis mt">${kpi('Doanh thu online', (cur.rev / 1e6).toFixed(1) + ' tr', ...pct(cur.rev, prev.rev))}${kpi('Số đơn', cur.cnt, ...pct(cur.cnt, prev.cnt))}${kpi('Giá trị TB/đơn (AOV)', fmt(cur.aov), ...pct(cur.aov, prev.aov))}${kpi('Đơn theo thực đơn tuần', menuShare + '%', ...pts(cur.menu, prev.menu))}</div>
+        <p class="small muted mt">${vs}</p>
+        <div class="card mt"><div class="row between"><b>${title}</b><span class="small muted">triệu đồng</span></div><div class="bars">${bars.map((d, i) => `<div class="${i === hi ? '' : 'dim'}"><b>${(d.v / 1e6).toFixed(1)}</b><i style="height:${(d.v / max) * 100}%"></i><span>${d.l}</span></div>`).join('')}</div></div>
+        <div class="card"><b>Hiệu quả</b>${[['Chuyển đổi Plan-to-Cart', Math.round(cur.p2c)], ['Tỉ lệ khách quay lại', Math.round(cur.back)], ['Đơn theo thực đơn tuần', menuShare], ['Tỉ lệ hủy đơn', +cur.cancel.toFixed(1)], ['Trả hàng tươi', +cur.fresh.toFixed(1)]].map(([l, v]) => `<div class="meter"><span class="lbl small">${l}</span><span class="bar"><i style="width:${Math.min(100, v)}%"></i></span><b>${v}%</b></div>`).join('')}</div>
         <div class="card"><div class="row between"><b>Dự báo nhu cầu (đợt giao sắp tới)</b><button class="btn xs" onclick="App.download('du-bao-nhu-cau.csv',csv([['SKU','Sản phẩm','Đã đặt','Dự kiến cần (+15%)','Ngày giao'],...T()._forecast]),'text/csv')">⬇ Xuất Excel</button></div><p class="small muted">Tổng hợp từ đơn thực đơn tuần và ngày giao đã chia đợt, gửi bộ phận thu hoạch và thu mua.</p><table class="tbl"><tr><th>Sản phẩm</th><th class="num">Đã đặt</th><th class="num">Cần</th><th>Ngày giao</th></tr>${rows.map(([s, f]) => `<tr><td>${PR(s) ? pimg(PR(s), 'xxs') : ''} ${esc(PR(s)?.name || s)}</td><td class="num">${f.qty}</td><td class="num"><b>${Math.ceil(f.qty * 1.15 + 20)}</b></td><td class="small">${[...f.dates].sort().map((x) => x.slice(8) + '/' + x.slice(5, 7)).join(', ')}</td></tr>`).join('')}</table></div>`;
     },
   },
