@@ -200,7 +200,6 @@ h1, h2, h3, h4 { margin: 0; line-height: 1.25; }
 .day { margin-bottom: 14px; }
 .day h4 { font-size: 13px; color: var(--muted); font-weight: 700; margin: 0 0 6px; text-transform: uppercase; letter-spacing: .04em; }
 .meal { display: flex; align-items: center; gap: 10px; background: var(--card); border-radius: 14px; padding: 9px 10px; box-shadow: var(--shadow); margin-bottom: 6px; cursor: pointer; }
-.meal .emo { width: 44px; height: 44px; border-radius: 12px; background: var(--pri-l); display: grid; place-items: center; font-size: 24px; flex: none; }
 .meal .lbl { font-size: 11px; color: var(--muted); font-weight: 600; }
 .meal .nm { font-weight: 700; font-size: 13.5px; }
 .meal .swap { border: 0; background: var(--pri-l); color: var(--pri); border-radius: 10px; width: 34px; height: 34px; font-size: 15px; flex: none; }

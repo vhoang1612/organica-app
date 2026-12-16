@@ -15,7 +15,7 @@ function pcard(p) {
   return `<div class="pcard" onclick="App.go('product/${p.sku}')">${tag}${pimg(p)}<div class="name">${esc(p.name)}</div><div class="small muted">${p.pack}${p.unit === 'g' || p.unit === 'ml' ? p.unit : ' ' + p.unit} · ${esc(p.label)}</div><div><span class="price">${fmt(unitPrice(p))}</span>${fp ? `<span class="strike">${fmt(p.price)}</span>` : ''}</div><button class="add" onclick="event.stopPropagation();C.add('${p.sku}')" aria-label="Thêm ${esc(p.name)} vào giỏ">+</button></div>`;
 }
 function rcard(r, extra = '') {
-  return `<div class="meal" onclick="App.go('recipe/${r.id}')"><div class="emo">${r.emoji}</div><div class="grow"><div class="nm">${esc(r.name)}</div><div class="small muted">⏱ ${r.time} phút · ${r.kcal} kcal · ${r.diets.map((d) => DIET[d]).slice(0, 2).join(', ')}</div>${extra}</div><span class="chev">›</span></div>`;
+  return `<div class="meal" onclick="App.go('recipe/${r.id}')">${rimg(r, 'xs')}<div class="grow"><div class="nm">${esc(r.name)}</div><div class="small muted">⏱ ${r.time} phút · ${r.kcal} kcal · ${r.diets.map((d) => DIET[d]).slice(0, 2).join(', ')}</div>${extra}</div><span class="chev">›</span></div>`;
 }
 
 // ===== "AI" gợi ý thực đơn: bộ chấm điểm chạy trong trình duyệt =====
@@ -399,7 +399,7 @@ const C = {
     const used = pl.items.map((i) => i.rid);
     const opts = DB.data.recipes.filter((r) => r.meals.includes(it.meal) && !used.includes(r.id) && AI.allowed(r, pl.opts))
       .map((r) => [Math.abs(r.kcal - cur.kcal) + (r.protein === cur.protein ? 40 : 0) - r.ing.filter((i) => S().pantry.includes(i.sku)).length * 30, r]).sort((a, b) => a[0] - b[0]).slice(0, 4).map((x) => x[1]);
-    App.modal(`<h3>Đổi "${esc(cur.name)}"</h3><p class="small muted">AI gợi ý món có năng lượng tương đương (${cur.kcal} kcal), khác loại đạm để đa dạng hơn.</p>${opts.map((r) => `<div class="meal" onclick="C.swap(${idx},'${r.id}')"><div class="emo">${r.emoji}</div><div class="grow"><div class="nm">${esc(r.name)}</div><div class="small muted">${r.kcal} kcal · ${r.time} phút · đạm ${PROTEIN[r.protein]}</div></div><span class="tag">Chọn</span></div>`).join('')}`);
+    App.modal(`<h3>Đổi "${esc(cur.name)}"</h3><p class="small muted">AI gợi ý món có năng lượng tương đương (${cur.kcal} kcal), khác loại đạm để đa dạng hơn.</p>${opts.map((r) => `<div class="meal" onclick="C.swap(${idx},'${r.id}')">${rimg(r, 'xs')}<div class="grow"><div class="nm">${esc(r.name)}</div><div class="small muted">${r.kcal} kcal · ${r.time} phút · đạm ${PROTEIN[r.protein]}</div></div><span class="tag">Chọn</span></div>`).join('')}`);
   },
   swap(idx, rid) { const pl = S().plan; pl.items[idx].rid = rid; pl.notes = AI.explain(pl, pl.opts, DB.data.recipes.length); App.save(); App.close(); App.toast('Đã đổi món'); App.refresh(); },
   toggleSkip(sku) { const s = S().plan.skip; s.includes(sku) ? s.splice(s.indexOf(sku), 1) : s.push(sku); App.save(); App.refresh(); },
@@ -712,7 +712,7 @@ const screens = {
         <div class="chips mt">${[3, 4, 5, 6, 7].map((n) => `<button class="chip ${pl.days === n ? 'on' : ''}" onclick="C.planDays(${n})">${n} ngày</button>`).join('')}</div></div>
       <details class="note-box mt"><summary><b>✨ Vì sao AI chọn thực đơn này?</b></summary><ul>${pl.notes.map((n) => `<li>${n}</li>`).join('')}</ul></details>
       <div class="row gap mt"><button class="btn sm soft grow" onclick="C.regen()">🔄 Gợi ý khác</button><button class="btn sm ghost grow" onclick="App.go('today')">👩‍🍳 Hôm nay nấu gì</button></div>
-      <div class="mt">${[...Array(pl.days).keys()].map((d) => `<div class="day"><h4>${d === 0 ? 'Ngày mai · ' : ''}${dmy(addDays(pl.start, d))}</h4>${pl.items.map((it, idx) => (it.day !== d ? '' : (() => { const r = DB.recipe(it.rid); const hasP = r.ing.some((i) => S().pantry.includes(i.sku)); return `<div class="meal" onclick="App.go('recipe/${r.id}')"><div class="emo">${r.emoji}</div><div class="grow"><div class="lbl">${MEAL[it.meal]}${hasP ? ' · <span style="color:var(--pri)">dùng đồ có sẵn</span>' : ''}</div><div class="nm">${esc(r.name)}</div><div class="small muted">${r.time} phút · ${r.kcal} kcal</div></div><button class="swap" onclick="event.stopPropagation();C.swapOptions(${idx})" aria-label="Đổi món">🔄</button></div>`; })())).join('')}</div>`).join('')}</div>
+      <div class="mt">${[...Array(pl.days).keys()].map((d) => `<div class="day"><h4>${d === 0 ? 'Ngày mai · ' : ''}${dmy(addDays(pl.start, d))}</h4>${pl.items.map((it, idx) => (it.day !== d ? '' : (() => { const r = DB.recipe(it.rid); const hasP = r.ing.some((i) => S().pantry.includes(i.sku)); return `<div class="meal" onclick="App.go('recipe/${r.id}')">${rimg(r, 'xs')}<div class="grow"><div class="lbl">${MEAL[it.meal]}${hasP ? ' · <span style="color:var(--pri)">dùng đồ có sẵn</span>' : ''}</div><div class="nm">${esc(r.name)}</div><div class="small muted">${r.time} phút · ${r.kcal} kcal</div></div><button class="swap" onclick="event.stopPropagation();C.swapOptions(${idx})" aria-label="Đổi món">🔄</button></div>`; })())).join('')}</div>`).join('')}</div>
       <div class="sticky-foot"><button class="btn acc" onclick="App.go('plantocart')">🛒 Plan-to-Cart · ${rows.filter((x) => !x.skipped).length} sản phẩm</button></div>`;
     },
   },
@@ -785,7 +785,7 @@ const screens = {
     actions: (rid) => `<button class="ic" onclick="C.favRecipe('${rid}')" aria-label="Yêu thích">${S().favRecipes.includes(rid) ? '❤️' : '🤍'}</button>`,
     render: (rid) => {
       const r = DB.recipe(rid); const n = C.recipePeople || S().profile.people;
-      return `<div style="background:var(--pri-l);font-size:96px;text-align:center;padding:16px 0">${r.emoji}</div><div style="padding:16px">
+      return `${rimg(r, 'hero')}<div style="padding:16px">
         <h2 style="font-size:22px">${esc(r.name)}</h2>
         <div class="row gap wrap mt"><span class="tag">⏱ ${r.time} phút</span><span class="tag acc">🔥 ${r.kcal} kcal/phần</span>${r.diets.map((d) => `<span class="tag gray">${DIET[d]}</span>`).join('')}${r.groups.map((g) => `<span class="tag blue">${GROUP[g]}</span>`).join('')}${r.allergens.map((a) => `<span class="tag red">Có ${a}</span>`).join('')}</div>
         <div class="row between mt2"><h3 style="font-size:16px">Nguyên liệu</h3><div class="qty"><button onclick="C.recipePeople=Math.max(1,${n}-1);App.refresh()">−</button><span>${n}</span><button onclick="C.recipePeople=${n}+1;App.refresh()">+</button></div></div>

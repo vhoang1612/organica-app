@@ -35,6 +35,7 @@ rồi mở `http://localhost:3000` (hoặc `http://localhost:8000`).
 | `css/style.css` | Giao diện |
 | `assets/products/` | Ảnh sản phẩm, đặt tên theo mã SKU, ví dụ `RAU05.jpg` |
 | `assets/payments/` | Logo phương thức thanh toán |
+| `assets/recipes/` | Ảnh món ăn, đặt tên theo mã món, ví dụ `R01.jpg` |
 | `assets/categories/` | Ảnh danh mục ở trang chủ: `fresh.jpg`, `dry.jpg`, `care.jpg` |
 | `assets/banners/` | 3 banner trang chủ; sản phẩm mở ra khi bấm banner nằm ở `banners[].skus` trong `js/data.js` |
 | `assets/brand/logo.png` | Logo Organica ở màn hình đăng nhập |
