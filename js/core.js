@@ -20,7 +20,6 @@ const PAY = {
   vnpay: { name: 'VNPay', logo: 'vnpay' },
   shopeepay: { name: 'ShopeePay', logo: 'shopeepay' },
   vietqr: { name: 'Chuyển khoản VietQR', logo: 'vietqr' },
-  napas: { name: 'Thẻ ATM nội địa (Napas)', logo: 'napas' },
   card: { name: 'Thẻ quốc tế Visa / Mastercard / JCB', logo: 'visa' },
 };
 const PAY_STATUS = { paid: 'Đã thanh toán', cod_pending: 'Chờ thu COD', failed: 'Thất bại', refunded: 'Đã hoàn tiền', pending: 'Chờ thanh toán' };
@@ -29,7 +28,7 @@ const PAY_STATUS = { paid: 'Đã thanh toán', cod_pending: 'Chờ thu COD', fai
 // Thiếu file thì hiện tên phương thức thay thế.
 const WM = 'https://upload.wikimedia.org/wikipedia/commons/';
 const LOGO = {
-  momo: 'assets/payments/momo.png', vnpay: 'assets/payments/vnpay.png', shopeepay: 'assets/payments/shopeepay.png', napas: 'assets/payments/napas.png', cod: 'assets/payments/cod.png',
+  momo: 'assets/payments/momo.png', vnpay: 'assets/payments/vnpay.png', shopeepay: 'assets/payments/shopeepay.png', cod: 'assets/payments/cod.png',
   zalopay: WM + 'a/ad/Zalopay_horizontal_logo_2025.svg', vietqr: WM + '6/68/VietQR_Logo.svg', jcb: WM + '4/40/JCB_logo.svg',
   visa: 'assets/payments/visa.svg', mastercard: 'assets/payments/mastercard.svg',
 };
@@ -37,7 +36,7 @@ const logoImg = (key, label, cls) => `<img class="paylogo ${cls}" src="${LOGO[ke
 function payLogo(method, big) {
   const cls = big ? 'big' : '';
   if (method === 'card') return `<span class="paylogo-row">${logoImg('visa', 'VISA', cls)}${logoImg('mastercard', 'MC', cls)}${logoImg('jcb', 'JCB', cls)}</span>`;
-  return logoImg(PAY[method].logo, { cod: 'COD', momo: 'MoMo', zalopay: 'ZaloPay', vnpay: 'VNPAY', shopeepay: 'ShopeePay', vietqr: 'VietQR', napas: 'NAPAS' }[method], cls);
+  return logoImg(PAY[method].logo, { cod: 'COD', momo: 'MoMo', zalopay: 'ZaloPay', vnpay: 'VNPAY', shopeepay: 'ShopeePay', vietqr: 'VietQR' }[method], cls);
 }
 
 // Ảnh sản phẩm: ảnh nhân viên tải lên > file assets/products/<SKU>.jpg > emoji minh họa.
@@ -58,6 +57,8 @@ const DB = {
     // Bản 1 → 2 chỉ đổi banner trang chủ: giữ nguyên đơn hàng, giỏ hàng... đã lưu.
     if (d && d.version === 1) { d.banners = structuredClone(SEED.banners); d.version = 2; }
     this.data = d && d.version === SEED.version ? d : structuredClone(SEED);
+    // Đã bỏ phương thức Napas: đơn cũ lưu trong trình duyệt chuyển sang thẻ để không lỗi khi hiển thị.
+    [...this.data.orders.map((o) => o.pay), ...(this.data.failedTx || [])].forEach((x) => { if (x.method === 'napas') x.method = 'card'; });
     return this.data;
   },
   save() {
