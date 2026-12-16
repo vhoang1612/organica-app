@@ -1499,7 +1499,6 @@ window.I18N_EN = {
   "Xóa sản phẩm": "Delete product",
   "Ảnh sản phẩm": "Product image",
   "📷 Tải ảnh lên": "📷 Upload image",
-  "Ảnh tự thu nhỏ còn 480px. Hoặc đặt file assets/products/{0}.jpg": "Images are auto-resized to 480px. Or place the file assets/products/{0}.jpg",
   "Hướng dẫn bảo quản": "Storage instructions",
   "Hàng tươi (giao lạnh)": "Fresh item (cold delivery)",
   "Hàng mới": "New item",

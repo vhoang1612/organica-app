@@ -14,7 +14,7 @@ const MEAL = { B: 'Bữa sáng', L: 'Bữa trưa', D: 'Bữa tối' };
 const PROTEIN = { ga: 'gà', heo: 'heo', ca: 'cá', tom: 'tôm', bo: 'bò', trung: 'trứng', dau: 'đậu phụ', chay: 'rau củ' };
 const ORDER_STATUS = { pending: 'Chờ xác nhận', packing: 'Đang soạn hàng', shipping: 'Đang giao', delivered: 'Đã giao', cancelled: 'Đã hủy' };
 const PAY = {
-  cod: { name: 'Thanh toán khi nhận hàng (COD)', logo: '' },
+  cod: { name: 'Thanh toán khi nhận hàng (COD)', logo: 'cod' },
   momo: { name: 'Ví MoMo', logo: 'momo' },
   zalopay: { name: 'ZaloPay', logo: 'zalopay' },
   vnpay: { name: 'VNPay', logo: 'vnpay' },
@@ -29,16 +29,15 @@ const PAY_STATUS = { paid: 'Đã thanh toán', cod_pending: 'Chờ thu COD', fai
 // Thiếu file thì hiện tên phương thức thay thế.
 const WM = 'https://upload.wikimedia.org/wikipedia/commons/';
 const LOGO = {
-  momo: 'assets/payments/momo.png', vnpay: 'assets/payments/vnpay.png', shopeepay: 'assets/payments/shopeepay.png', napas: 'assets/payments/napas.png',
+  momo: 'assets/payments/momo.png', vnpay: 'assets/payments/vnpay.png', shopeepay: 'assets/payments/shopeepay.png', napas: 'assets/payments/napas.png', cod: 'assets/payments/cod.png',
   zalopay: WM + 'a/ad/Zalopay_horizontal_logo_2025.svg', vietqr: WM + '6/68/VietQR_Logo.svg', jcb: WM + '4/40/JCB_logo.svg',
   visa: 'assets/payments/visa.svg', mastercard: 'assets/payments/mastercard.svg',
 };
 const logoImg = (key, label, cls) => `<img class="paylogo ${cls}" src="${LOGO[key]}" alt="${esc(label)}" onerror="this.outerHTML='<b class=paylogo-txt>${esc(label)}</b>'">`;
 function payLogo(method, big) {
   const cls = big ? 'big' : '';
-  if (method === 'cod') return `<span class="paylogo ${cls} cod">💵</span>`;
   if (method === 'card') return `<span class="paylogo-row">${logoImg('visa', 'VISA', cls)}${logoImg('mastercard', 'MC', cls)}${logoImg('jcb', 'JCB', cls)}</span>`;
-  return logoImg(PAY[method].logo, { momo: 'MoMo', zalopay: 'ZaloPay', vnpay: 'VNPAY', shopeepay: 'ShopeePay', vietqr: 'VietQR', napas: 'NAPAS' }[method], cls);
+  return logoImg(PAY[method].logo, { cod: 'COD', momo: 'MoMo', zalopay: 'ZaloPay', vnpay: 'VNPAY', shopeepay: 'ShopeePay', vietqr: 'VietQR', napas: 'NAPAS' }[method], cls);
 }
 
 // Ảnh sản phẩm: ảnh nhân viên tải lên > file assets/products/<SKU>.jpg > emoji minh họa.

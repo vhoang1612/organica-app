@@ -153,7 +153,7 @@ h1, h2, h3, h4 { margin: 0; line-height: 1.25; }
 .ptiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .ptile { position: relative; display: flex; flex-direction: column; gap: 5px; min-width: 0; padding: 6px; border: 2px solid transparent; border-radius: 12px; background: var(--card); box-shadow: var(--shadow); font: inherit; font-size: 12px; font-weight: 600; line-height: 1.25; color: inherit; text-align: center; cursor: pointer; }
 .ptile .pimg { width: 100%; border-radius: 9px; }
-.ptile .nm { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; min-height: 2.5em; }
+.ptile .nm { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: break-word; min-height: 2.5em; }
 .ptile.on { border-color: var(--pri); }
 .ptile.on::after { content: '✓'; position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--pri); color: #fff; font-size: 12px; display: grid; place-items: center; }
 .pimg.hero { border-radius: 0; aspect-ratio: 4/3; } .pimg.hero span { font-size: 110px; }
@@ -240,15 +240,17 @@ h1, h2, h3, h4 { margin: 0; line-height: 1.25; }
 /* Thanh toán */
 .paylogo { height: 28px; width: auto; max-width: 64px; object-fit: contain; flex: none; border-radius: 6px; }
 .paylogo.big { height: 52px; max-width: 120px; }
-.paylogo.cod { font-size: 24px; width: 34px; text-align: center; }
-.paylogo.cod.big { font-size: 44px; width: auto; }
 .paylogo-row { display: inline-flex; gap: 4px; align-items: center; }
 .paylogo-row .paylogo { height: 20px; max-width: 34px; }
 .paylogo-txt { font-size: 11px; font-weight: 800; padding: 4px 6px; border-radius: 6px; background: var(--pri-l); color: var(--pri); white-space: nowrap; }
 .paylist label { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 14px; margin-bottom: 8px; background: var(--card); cursor: pointer; }
 .paylist label.on { border-color: var(--pri); box-shadow: 0 0 0 2px var(--pri-l); }
 .paylist input { accent-color: var(--pri); }
-.paylist .logo-box { width: 64px; display: flex; justify-content: center; }
+.logo-box { width: 64px; flex: none; display: flex; justify-content: center; }
+.logo-box .paylogo-row { flex-wrap: wrap; justify-content: center; max-width: 64px; }
+.logo-box .paylogo-row .paylogo { height: 16px; max-width: 26px; }
+.paylist label > .grow, .pay-line > .grow, .li > .grow { min-width: 0; overflow-wrap: break-word; }
+.pay-line { align-items: center; justify-content: center; flex-wrap: wrap; }
 .pay-screen { min-height: 100%; display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 18px; gap: 8px; }
 .pay-amount { font-size: 30px; font-weight: 800; letter-spacing: -.02em; }
 .qr { width: 190px; height: 190px; background: #fff; padding: 10px; border-radius: 14px; box-shadow: var(--shadow); }
