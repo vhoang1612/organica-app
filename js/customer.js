@@ -1098,7 +1098,7 @@ const screens = {
       const q = norm(S().q); const f = S().filters;
       const ORIGIN = { lt: 'Long Thành', hn: 'Organica Hà Nội', lk: 'liên kết', nk: 'Nhập khẩu' };
       let list = DB.data.products.filter((p) => (!q || norm(p.name + ' ' + p.origin + ' ' + p.label).includes(q)) && (!f.label || p.label === f.label) && (!f.origin || p.origin.includes(ORIGIN[f.origin])) && (!f.stock || p.stock > 0) && (!f.cat || p.cat === f.cat));
-      if (f.sort === 'asc') list.sort((a, b) => a.price - b.price); if (f.sort === 'desc') list.sort((a, b) => b.price - a.price);
+      if (f.sort === 'asc') list.sort((a, b) => unitPrice(a) - unitPrice(b)); if (f.sort === 'desc') list.sort((a, b) => unitPrice(b) - unitPrice(a));
       return list;
     },
     results() {
