@@ -427,7 +427,7 @@ const sscreens = {
       DB.data.recipes.forEach((r) => r.ing.forEach((i) => { if (PR(i.sku)?.perish) (uses[i.sku] || (uses[i.sku] = [])).push(r); }));
       const clusters = Object.entries(uses).filter(([, rs]) => rs.length >= 4).sort((a, b) => b[1].length - a[1].length).slice(0, 5);
       return `<div class="card"><b>♻️ Nhóm món dùng chung nguyên liệu (Zero-Waste)</b><p class="small muted">AI ưu tiên ghép các món trong cùng nhóm vào một thực đơn.</p>${clusters.map(([s, rs]) => `<div class="li"><span>${PR(s).emoji}</span><div class="grow"><div class="t small">${esc(PR(s).name)} · ${rs.length} món</div><div class="s">${rs.map((r) => r.name).join(', ')}</div></div></div>`).join('')}</div>
-        <div class="card mt">${DB.data.recipes.map((r) => `<div class="li tap" onclick="App.go('recipe/${r.id}')"><span style="font-size:24px">${r.emoji}</span><div class="grow"><div class="t small">${esc(r.name)}</div><div class="s">${r.meals.split('').map((m) => MEAL[m].replace('Bữa ', '')).join(', ')} · ${r.ing.length} nguyên liệu · ${r.groups.map((g) => GROUP[g]).join(', ') || 'mọi đối tượng'}</div></div>${r.allergens.length ? `<span class="tag red">${r.allergens.join(', ')}</span>` : ''}</div>`).join('')}</div>`;
+        <div class="card mt">${DB.data.recipes.map((r) => `<div class="li tap" onclick="App.go('recipe/${r.id}')">${rimg(r, 'xs')}<div class="grow"><div class="t small">${esc(r.name)}</div><div class="s">${r.meals.split('').map((m) => MEAL[m].replace('Bữa ', '')).join(', ')} · ${r.ing.length} nguyên liệu · ${r.groups.map((g) => GROUP[g]).join(', ') || 'mọi đối tượng'}</div></div>${r.allergens.length ? `<span class="tag red">${r.allergens.join(', ')}</span>` : ''}</div>`).join('')}</div>`;
     },
   },
   recipe: {

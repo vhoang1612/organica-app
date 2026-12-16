@@ -47,6 +47,9 @@ function pimg(p, cls = '') {
   return `<div class="pimg ${cls}" data-cat="${p.cat}"><span>${p.emoji}</span><img src="${esc(src)}" alt="" loading="lazy" onerror="this.remove()"></div>`;
 }
 
+// Ảnh món ăn: file assets/recipes/<mã món>.jpg, không có thì hiện emoji.
+const rimg = (r, cls = '') => `<div class="pimg ${cls}"><span>${r.emoji}</span><img src="assets/recipes/${r.id}.jpg" alt="" loading="lazy" onerror="this.remove()"></div>`;
+
 const DB = {
   KEY: 'organica_db',
   data: null,
