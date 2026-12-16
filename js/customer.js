@@ -177,6 +177,7 @@ const C = {
     App.modal(`<div class="center"><div class="faceid" style="border-color:${name === 'Google' ? '#4285f4' : '#1877f2'}">${name === 'Google' ? 'G' : 'f'}</div><p>Đang kết nối tài khoản ${name}...</p></div>`);
     setTimeout(() => C.login(), 1200);
   },
+  ptile: (s, on) => `<button class="ptile${on ? ' on' : ''}" onclick="C.togglePantry('${s}')" aria-pressed="${on}">${pimg(P(s))}<span class="nm">${esc(P(s).name)}</span></button>`,
   faceId() {
     App.modal('<div class="center"><div class="faceid">🙂</div><p>Đang quét Face ID / Touch ID...</p></div>');
     setTimeout(() => C.login(), 1300);
@@ -755,9 +756,9 @@ const screens = {
       return `<p class="small muted">Đánh dấu những gì đang có. AI sẽ gợi ý món nấu được ngay, và trừ chúng khỏi giỏ khi Plan-to-Cart.</p>
         <div class="search"><input id="pantry-in" placeholder="Gõ: còn 3 quả trứng, nửa bí đỏ..." onkeydown="if(event.key==='Enter')C.addPantryText()"><button class="btn xs" onclick="C.addPantryText()">Thêm</button></div>
         <div class="sec-title"><h3>Đang có (${pantry.length})</h3>${pantry.length ? '<a onclick="S().pantry=[];C.fridgeShown=false;App.save();App.refresh()">Xóa hết</a>' : ''}</div>
-        <div class="chips wrap">${pantry.map((s) => `<button class="chip on" onclick="C.togglePantry('${s}')">${pimg(P(s), 'xxs')} ${esc(P(s).name)} ✕</button>`).join('') || '<span class="small muted">Chưa có gì</span>'}</div>
+        ${pantry.length ? `<div class="ptiles">${pantry.map((s) => C.ptile(s, true)).join('')}</div>` : '<span class="small muted">Chưa có gì. Bấm vào ảnh bên dưới để thêm.</span>'}
         <div class="sec-title"><h3>Chọn nhanh</h3></div>
-        <div class="chips wrap">${common.filter((s) => !pantry.includes(s)).map((s) => `<button class="chip" onclick="C.togglePantry('${s}')">${pimg(P(s), 'xxs')} ${esc(P(s).name)}</button>`).join('')}</div>
+        <div class="ptiles">${common.filter((s) => !pantry.includes(s)).map((s) => C.ptile(s, false)).join('')}</div>
         <button class="btn mt2" onclick="C.fridgeAI()" ${pantry.length ? '' : 'disabled'}>✨ AI gợi ý món từ đồ có sẵn</button>
         ${C.fridgeShown === 'busy' ? '<div class="bubble ai mt"><div class="typing"><i></i><i></i><i></i></div><div class="thinking"><div>• Ghép nguyên liệu có sẵn với 40 công thức...</div><div style="animation-delay:.6s">• Ưu tiên món thiếu ít nguyên liệu nhất...</div></div></div>' : ''}
         ${C.fridgeShown === true ? `<div class="sec-title"><h3>Nấu được với đồ có sẵn</h3></div>${res.length ? res.map((x) => `<div class="card"><div class="row gap" onclick="App.go('recipe/${x.r.id}')" style="cursor:pointer">${rimg(x.r, 'sm')}<div class="grow"><b>${esc(x.r.name)}</b><div class="small muted">${x.r.time} phút · ${x.r.kcal} kcal · có sẵn ${x.have.length}/${x.r.ing.length}</div></div><span class="chev">›</span></div>${x.missing.length ? `<div class="row between mt"><span class="small">Thiếu: <b>${x.missing.map((i) => P(i.sku).name).join(', ')}</b></span><button class="btn xs" onclick="C.buyMissing('${x.r.id}')">+ Giỏ</button></div>` : '<div class="tag mt">Đủ nguyên liệu, nấu được ngay</div>'}</div>`).join('') : '<p class="muted">Chưa tìm được món. Thêm vài nguyên liệu chính (thịt, cá, trứng, đậu) nhé.</p>'}<button class="btn soft mt" onclick="C.quickPlan();App.go('planner')">📅 Lên thực đơn tuần ưu tiên đồ có sẵn</button>` : ''}`;
@@ -770,7 +771,7 @@ const screens = {
       if (!pl) return `<p class="muted">Bạn chưa có thực đơn. <a class="link" onclick="App.go('ai')">Tạo với AI</a></p>`;
       const d = dStr !== undefined ? +dStr : Math.max(0, Math.min(pl.days - 1, Math.round((new Date(todayIso() + 'T00:00:00Z') - new Date(pl.start + 'T00:00:00Z')) / 864e5)));
       return `<div class="chips">${[...Array(pl.days).keys()].map((i) => `<button class="chip ${i === d ? 'on' : ''}" onclick="App.go('today/${i}')">${dmy(addDays(pl.start, i))}</button>`).join('')}</div>
-        ${pl.items.filter((i) => i.day === d).map((it) => { const r = DB.recipe(it.rid); return `<div class="card mt"><div class="small muted strong">${MEAL[it.meal]}</div><div class="row gap mt" onclick="App.go('recipe/${r.id}')" style="cursor:pointer">${rimg(r, 'sm')}<div class="grow"><b style="font-size:16px">${esc(r.name)}</b><div class="small muted">⏱ ${r.time} phút · ${r.kcal} kcal · ${r.steps.length} bước</div><div class="small muted">${r.ing.map((i) => P(i.sku).name).join(', ')}</div></div></div><div class="row gap mt"><button class="btn sm ghost grow" onclick="App.go('recipe/${r.id}')">Xem công thức</button><button class="btn sm grow" onclick="C.timer=null;App.go('cook/${r.id}/0')">▶ Bắt đầu nấu</button></div></div>`; }).join('')}`;
+        ${pl.items.filter((i) => i.day === d).map((it) => { const r = DB.recipe(it.rid); return `<div class="card mt"><div class="small muted strong">${MEAL[it.meal]}</div><div class="mt" onclick="App.go('recipe/${r.id}')" style="cursor:pointer">${rimg(r, 'wide')}<div class="mt"><b style="font-size:16px">${esc(r.name)}</b><div class="small muted">⏱ ${r.time} phút · ${r.kcal} kcal · ${r.steps.length} bước</div><div class="small muted">${r.ing.map((i) => P(i.sku).name).join(', ')}</div></div></div><div class="row gap mt"><button class="btn sm ghost grow" onclick="App.go('recipe/${r.id}')">Xem công thức</button><button class="btn sm grow" onclick="C.timer=null;App.go('cook/${r.id}/0')">▶ Bắt đầu nấu</button></div></div>`; }).join('')}`;
     },
   },
   cook: {
@@ -778,9 +779,9 @@ const screens = {
     render: (rid, iStr) => {
       const r = DB.recipe(rid); const i = +iStr || 0; const n = S().profile.people; const step = r.steps[i];
       const mins = step.match(/\((\d+) phút\)/);
-      return `<div class="progress mt"><i style="width:${((i + 1) / r.steps.length) * 100}%"></i></div>
+      return `${rimg(r, 'wide mt')}<div class="progress mt"><i style="width:${((i + 1) / r.steps.length) * 100}%"></i></div>
         <div class="row between mt small muted"><span>Bước ${i + 1}/${r.steps.length}</span><span>${n} phần ăn</span></div>
-        ${i === 0 ? `<div class="card mt"><b>Chuẩn bị nguyên liệu</b>${r.ing.map((x) => `<div class="li">${pimg(P(x.sku), 'xs')}<span class="grow">${esc(P(x.sku).name)}</span><b>${qtyLabel(x.qty * n, P(x.sku).unit)}</b></div>`).join('')}</div>` : ''}
+        ${i === 0 ? `<div class="card mt"><b>Chuẩn bị nguyên liệu</b>${r.ing.map((x) => `<div class="li">${pimg(P(x.sku), 'sm')}<span class="grow">${esc(P(x.sku).name)}</span><b>${qtyLabel(x.qty * n, P(x.sku).unit)}</b></div>`).join('')}</div>` : ''}
         <p class="cook-step">${esc(step)}</p>
         ${mins ? (C.timer ? `<div class="card center"><div class="small muted">Đang hẹn giờ</div><div class="timer" data-end="${C.timer}" data-onend="timerDone">--:--</div><button class="btn xs ghost" onclick="C.timer=null;App.refresh()">Dừng</button></div>` : `<button class="btn soft" onclick="C.startTimer(${mins[1]})">⏱ Hẹn giờ ${mins[1]} phút</button>`) : ''}
         <div class="row gap mt2"><button class="btn ghost" ${i === 0 ? 'disabled' : ''} onclick="C.timer=null;App.go('cook/${rid}/${i - 1}')">‹ Trước</button>${i < r.steps.length - 1 ? `<button class="btn" onclick="C.timer=null;App.go('cook/${rid}/${i + 1}')">Tiếp ›</button>` : `<button class="btn acc" onclick="C.timer=null;App.toast('🎉 Hoàn thành! Chúc cả nhà ngon miệng');App.go('today')">Hoàn thành</button>`}</div>`;
@@ -807,7 +808,7 @@ const screens = {
         <h2 style="font-size:22px">${esc(r.name)}</h2>
         <div class="row gap wrap mt"><span class="tag">⏱ ${r.time} phút</span><span class="tag acc">🔥 ${r.kcal} kcal/phần</span>${r.diets.map((d) => `<span class="tag gray">${DIET[d]}</span>`).join('')}${r.groups.map((g) => `<span class="tag blue">${GROUP[g]}</span>`).join('')}${r.allergens.map((a) => `<span class="tag red">Có ${a}</span>`).join('')}</div>
         <div class="row between mt2"><h3 style="font-size:16px">Nguyên liệu</h3><div class="qty"><button onclick="C.recipePeople=Math.max(1,${n}-1);App.refresh()">−</button><span>${n}</span><button onclick="C.recipePeople=${n}+1;App.refresh()">+</button></div></div>
-        <div class="card mt">${r.ing.map((x) => { const p = P(x.sku); return `<div class="li tap" onclick="App.go('product/${p.sku}')">${pimg(p, 'xs')}<div class="grow"><div class="t">${esc(p.name)}</div><div class="s">${esc(p.label)} · ${esc(p.origin)}</div></div>${S().pantry.includes(p.sku) ? '<span class="tag">Có sẵn</span>' : ''}<b class="small">${qtyLabel(x.qty * n, p.unit)}</b></div>`; }).join('')}</div>
+        <div class="card mt">${r.ing.map((x) => { const p = P(x.sku); return `<div class="li tap" onclick="App.go('product/${p.sku}')">${pimg(p, 'sm')}<div class="grow"><div class="t">${esc(p.name)}</div><div class="s">${esc(p.label)} · ${esc(p.origin)}</div></div>${S().pantry.includes(p.sku) ? '<span class="tag">Có sẵn</span>' : ''}<b class="small">${qtyLabel(x.qty * n, p.unit)}</b></div>`; }).join('')}</div>
         <div class="row gap mt"><button class="btn soft" onclick="C.buyRecipe('${r.id}')">🛒 Mua nguyên liệu</button><button class="btn ghost" onclick="C.addToPlan('${r.id}')">📅 Thêm vào thực đơn</button></div>
         <h3 class="mt2" style="font-size:16px">Cách nấu</h3>
         <ol style="padding-left:20px">${r.steps.map((s) => `<li style="margin:8px 0">${esc(s)}</li>`).join('')}</ol>
