@@ -55,10 +55,19 @@ Logo ZaloPay, VietQR, Visa, Mastercard, JCB đã có (lấy từ Wikimedia Commo
 
 Là bộ chấm điểm chạy ngay trong trình duyệt (không cần máy chủ hay khóa API): đọc hồ sơ gia đình, nguyên liệu có sẵn, dị ứng, ngân sách, rồi chọn món đa dạng, ưu tiên món dùng chung nguyên liệu (Zero-Waste).
 
+Trợ lý thực đơn và chatbot Hỗ trợ dùng chung một bộ hiểu câu (`AI.reply` trong `js/customer.js`):
+
+- Nhận ý định: chào hỏi, hỏi giá/tồn kho, đơn hàng, cửa hàng, voucher, nấu từ tủ lạnh, lên thực đơn nhiều ngày, câu tư vấn, gợi ý món; câu ngắn như "không ăn cá" được ghép với câu trước.
+- Đọc đúng dấu ("tôi", "tối" không bị hiểu thành tỏi; "bố" không thành bò) và câu phủ định ("ko ăn tôm" là loại tôm, không phải thêm tôm vào tủ lạnh).
+- Kho câu trả lời `js/kb.js`: hơn 500 câu cho trẻ em, người lớn tuổi, mẹ bầu, ăn kiêng, ăn chay, bệnh mạn tính, người bận rộn, mua hàng. Mỗi dòng có dạng `nhóm|câu hỏi mẫu|câu trả lời|bộ lọc món`; thêm câu mới chỉ cần thêm một dòng.
+- Món gợi ý và thực đơn tuần nằm trong **ngân sách mỗi tuần** ở Hồ sơ gia đình (chia cho 21 bữa và số người); thực đơn được đổi bớt món đắt nếu tiền mua theo gói vượt ngân sách.
+- Câu trả lời trong kho viết bằng tiếng Việt; khi chọn English, phần khung câu trả lời được dịch, nội dung tư vấn giữ tiếng Việt.
+
 ## Kiểm tra dữ liệu
 
 ```bash
 node tests/check-data.js
+node tests/check-chatbot.js
 ```
 
 ## Tiếng Việt / English
