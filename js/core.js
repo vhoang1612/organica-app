@@ -4,8 +4,8 @@ const fmt = (n) => Math.round(n).toLocaleString('vi-VN') + 'đ';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
 const localDate = (d = new Date()) => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
-const dmy = (d) => new Date(String(d).length === 10 ? d + 'T12:00:00' : d).toLocaleDateString('vi-VN', { weekday: 'short', day: '2-digit', month: '2-digit' });
-const hm = (d) => new Date(d).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+const dmy = (d) => new Date(String(d).length === 10 ? d + 'T12:00:00' : d).toLocaleDateString(LOCALE, { weekday: 'short', day: '2-digit', month: '2-digit' });
+const hm = (d) => new Date(d).toLocaleString(LOCALE, { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
 
 const CAT = { fresh: 'Thực phẩm tươi', dry: 'Đồ khô & gia vị hữu cơ', care: 'Mỹ phẩm & chăm sóc nhà cửa' };
 const DIET = { home: 'Cơm nhà', eatclean: 'Eat Clean', weightloss: 'Giảm cân', veg: 'Ăn chay', health: 'Cải thiện sức khỏe' };
@@ -103,7 +103,7 @@ const App = {
     window.addEventListener('storage', (e) => { if (e.key === DB.KEY) this.render(true); });
     $('#desc-fab').onclick = () => document.body.classList.toggle('show-desc');
     this.render();
-    setInterval(() => document.querySelectorAll('[data-clock]').forEach((el) => (el.textContent = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }))), 10000);
+    setInterval(() => document.querySelectorAll('[data-clock]').forEach((el) => (el.textContent = new Date().toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }))), 10000);
   },
   save() { localStorage.setItem(this.cfg.key, JSON.stringify(this.state)); },
   go(route) { if (location.hash.slice(1) === route) this.render(); else location.hash = route; },
