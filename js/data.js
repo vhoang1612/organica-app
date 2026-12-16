@@ -49,6 +49,8 @@
     P('RAU20', 'Khoai tây hữu cơ', 'fresh', '🥔', 45000, 1000, 'g', 'Canh tác hữu cơ', LD, 100, 30, 'dry'),
     P('RAU21', 'Rau ngót hữu cơ', 'fresh', '🌿', 25000, 300, 'g', 'Canh tác hữu cơ', LT, 60, 3, 'veg'),
     P('RAU22', 'Mồng tơi hữu cơ', 'fresh', '🥬', 25000, 300, 'g', 'Canh tác hữu cơ', LT, 60, 3, 'veg'),
+    P('RAU23', 'Bắp cải hữu cơ', 'fresh', '🥬', 35000, 1000, 'g', 'Canh tác hữu cơ', LD, 80, 10, 'veg'),
+    P('RAU24', 'Rau củ quả', 'fresh', '🧺', 150000, 2000, 'g', 'Canh tác hữu cơ', LT, 40, 4, 'veg', { tags: ['season'] }),
     P('TH01', 'Ức gà', 'fresh', '🍗', 95000, 500, 'g', 'Canh tác hữu cơ', 'Trang trại liên kết Hà Nội', 40, 3, 'meat'),
     P('TH02', 'Thịt heo nạc vai', 'fresh', '🥩', 120000, 500, 'g', 'Canh tác hữu cơ', 'Trang trại liên kết Đồng Nai', 50, 3, 'meat'),
     P('TH03', 'Cá hồi phi lê', 'fresh', '🐟', 210000, 300, 'g', 'EU Organic', 'Nhập khẩu Na Uy', 25, 3, 'meat'),
@@ -124,7 +126,7 @@
     R('R35', 'Cải thìa xào tỏi', '🥬', 'D', 10, 90, 'chay', 'xào', ['veg', 'eatclean'], [], ['đậu nành'], 'RAU17:200,RAU11:5,KH10:5', ['Cải thìa chẻ đôi, rửa sạch.', 'Phi tỏi, cho cải vào xào lửa lớn (2 phút).', 'Thêm chút nước tương, đảo đều.']),
     R('R36', 'Trứng hấp thịt bằm', '🥚', 'D', 25, 280, 'trung', 'hấp', ['home'], ['baby', 'elder'], ['trứng'], 'TH04:1,TH02:50,RAU08:5', ['Đánh trứng với thịt bằm, hành lá, chút nước mắm.', 'Đổ vào bát, hấp cách thủy (15 phút).']),
     R('R37', 'Gà xào gừng', '🍗', 'LD', 20, 330, 'ga', 'xào', ['home'], [], [], 'TH08:130,RAU18:15,RAU12:30,KH04:5', ['Gà chặt miếng nhỏ, ướp nước mắm (10 phút).', 'Phi gừng, hành tây thơm.', 'Cho gà vào xào săn, đậy nắp om (8 phút).']),
-    R('R38', 'Cá hồi nướng chanh, khoai lang', '🐟', 'D', 30, 450, 'ca', 'nướng', ['eatclean', 'health'], ['pregnant'], ['cá'], 'TH03:120,RAU07:120,RAU19:15,KH03:5', ['Khoai lang cắt miếng, nướng 200°C (15 phút).', 'Cá hồi rưới chanh, dầu ô liu, muối tiêu.', 'Cho cá vào nướng cùng khoai (12 phút).']),
+    R('R38', 'Cá hồi nướng chanh và khoai lang nướng', '🐟', 'D', 30, 450, 'ca', 'nướng', ['eatclean', 'health'], ['pregnant'], ['cá'], 'TH03:120,RAU07:120,RAU19:15,KH03:5', ['Khoai lang cắt miếng, nướng 200°C (15 phút).', 'Cá hồi rưới chanh, dầu ô liu, muối tiêu.', 'Cho cá vào nướng cùng khoai (12 phút).']),
     R('R39', 'Canh đậu phụ cà chua', '🍲', 'LD', 15, 130, 'dau', 'canh', ['veg', 'home'], [], ['đậu nành'], 'RAU10:100,RAU03:80,RAU08:5', ['Cà chua cắt múi, xào mềm.', 'Thêm 600ml nước, đun sôi, cho đậu phụ cắt miếng vào (5 phút).', 'Nêm vừa ăn, rắc hành.']),
     R('R40', 'Bắp xào tôm', '🌽', 'LD', 15, 280, 'tom', 'xào', ['home'], ['baby'], ['tôm'], 'TH05:60,RAU15:1,RAU08:5', ['Tôm bóc vỏ, cắt hạt lựu. Bắp tách hạt.', 'Xào tôm đến khi đỏ, cho bắp vào đảo (4 phút).', 'Nêm vừa ăn, rắc hành lá.']),
   ];
@@ -167,7 +169,7 @@
   orders[3].vat = { company: 'Công ty TNHH Hà Linh', tax: '0312345678', email: 'ketoan@halinh.vn', sent: false };
 
   window.SEED = {
-    version: 3,
+    version: 4,
     products, recipes, customers, orders,
     vouchers: [
       { code: 'CHAOBAN', name: 'Giảm 15% đơn đầu tiên', type: 'percent', value: 15, max: 100000, min: 200000, rule: 'first', active: true, expires: iso(30) },
