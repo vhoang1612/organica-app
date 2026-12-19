@@ -1732,4 +1732,7 @@ window.I18N_EN = {
   "hợp người lớn tuổi": "good for seniors",
   "hợp mẹ bầu": "good for pregnancy",
   "hợp dân văn phòng bận rộn": "good for busy people",
+  "đ / tuần": "đ / week",
+  "Nhập ngân sách": "Enter budget",
+  "Từ 100.000đ đến 100.000.000đ. Kéo thanh hoặc gõ số tiền.": "From 100.000đ to 100.000.000đ. Drag the slider or type an amount.",
 };
