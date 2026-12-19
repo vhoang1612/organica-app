@@ -1200,11 +1200,12 @@ const screens = {
       const p = P(sku); const fp = DB.flashPrice(p);
       const recs = DB.data.recipes.filter((r) => r.ing.some((i) => i.sku === sku));
       const revs = DB.data.reviews.filter((v) => v.sku === sku && !v.hidden);
+      const rating = revs.length ? +(revs.reduce((s, v) => s + v.stars, 0) / revs.length).toFixed(1) : p.rating || 5; // điểm theo đánh giá thật đang hiện
       const alt = (p.alt || []).map(P).filter((a) => a && a.stock > 0);
       return `${pimg(p, 'hero')}<div style="padding:16px">
         <div class="row gap wrap"><span class="cert">${esc(p.label)}</span>${p.cert ? `<span class="small muted">Số CN: ${esc(p.cert)}</span>` : ''}</div>
         <h2 style="font-size:21px;margin-top:8px">${esc(p.name)}</h2>
-        <div class="small" style="color:var(--gold)">${stars(p.rating)} <span class="muted">${p.rating} · ${revs.length} đánh giá</span></div>
+        <div class="small" style="color:var(--gold)">${stars(rating)} <span class="muted">${rating} · ${revs.length} đánh giá</span></div>
         <div class="mt"><span class="price" style="font-size:22px">${fmt(unitPrice(p))}</span>${fp ? `<span class="strike">${fmt(p.price)}</span> <span class="tag acc">Flash Sale</span>` : ''}<span class="muted small"> / ${p.pack}${p.unit === 'g' || p.unit === 'ml' ? p.unit : ' ' + p.unit}</span></div>
         <div class="card mt">${[['📍 Xuất xứ', p.origin], ['🏷️ Chứng nhận', p.label], ['📦 Tồn kho', p.stock > 0 ? `Còn ${p.stock}` : '<span style="color:var(--red)">Tạm hết hàng</span>'], ['📅 Hạn dùng', p.perish ? `${p.exp} ngày kể từ ngày giao` : `${Math.round(p.exp / 30)} tháng`], ['❄️ Bảo quản', p.storage]].map(([k, v]) => `<div class="li"><span class="small muted" style="width:96px">${k}</span><span class="grow small">${v}</span></div>`).join('')}</div>
         ${p.stock <= 0 && alt.length ? `<div class="note-box mt"><b>Gợi ý thay thế có dinh dưỡng tương tự</b>${alt.map((a) => `<div class="li tap" onclick="App.go('product/${a.sku}')">${pimg(a, 'xs')}<span class="grow">${esc(a.name)}</span><b class="small">${fmt(a.price)}</b></div>`).join('')}</div>` : ''}
