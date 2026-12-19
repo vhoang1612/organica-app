@@ -1029,7 +1029,7 @@ const screens = {
       <div class="cta mt" onclick="App.go('ai')"><span style="font-size:32px">🤖</span><div><b>Lên thực đơn tuần này</b><span>AI gợi ý theo hồ sơ gia đình và đồ có sẵn trong tủ</span></div><span class="go">→</span></div>
       ${plan ? `<div class="card tap mt row gap" onclick="App.go('today')"><span style="font-size:26px">👩‍🍳</span><div class="grow"><b>Hôm nay nấu gì?</b><div class="small muted">${plan.items.filter((i) => i.day === 0).map((i) => DB.recipe(i.rid).name).join(' · ')}</div></div><span class="chev">›</span></div>` : ''}
       <div class="sec-title"><h3>Danh mục</h3></div>
-      <div class="cats">${Object.entries(CAT).map(([k, v]) => `<button onclick="App.go('category/${k}')"><span>${{ veg: '🥬', meat: '🥩', dry: '🌾', care: '🧴' }[k]}<img src="assets/categories/${k}.jpg" alt="" onerror="this.remove()"></span>${v}</button>`).join('')}</div>
+      <div class="cats hscroll">${Object.entries(CAT).map(([k, v]) => `<button onclick="App.go('category/${k}')"><span>${{ veg: '🥬', meat: '🥩', dry: '🌾', care: '🧴' }[k]}<img src="assets/categories/${k}.jpg" alt="" onerror="this.remove()"></span>${v}</button>`).join('')}</div>
       <div class="sec-title"><h3>⚡ Flash Sale hàng tươi</h3><span class="small">Kết thúc sau <b class="countdown" data-end="${new Date().setHours(22, 0, 0, 0)}">--:--</b></span></div>
       <div class="hscroll">${d.flash.items.map((f) => pcard(P(f.sku))).join('')}</div>
       <div class="sec-title"><h3>🍂 Theo mùa</h3><a onclick="App.go('category/veg')">Xem tất cả</a></div>
