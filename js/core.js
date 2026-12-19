@@ -199,41 +199,107 @@ function resizeImage(file, max = 480) {
 }
 
 // Hàng chip, danh sách sản phẩm và banner cuộn ngang: trên máy tính kéo bằng chuột hoặc lăn chuột để cuộn.
+// Lăn chuột và kéo thả đều chạy qua một hoạt ảnh chung nên cuộn êm, thả chuột thì hàng trôi tiếp theo đà rồi dừng dần.
 const HSCROLL = '.chips:not(.wrap), .hscroll, .banners';
 function updateFades(root = document) {
-  root.querySelectorAll(HSCROLL).forEach((el) => {
-    el.classList.toggle('fade-r', el.scrollLeft < el.scrollWidth - el.clientWidth - 2);
-    el.classList.toggle('fade-l', el.scrollLeft > 2);
+  root.querySelectorAll(HSCROLL).forEach(setFade);
+}
+function setFade(el) {
+  el.classList.toggle('fade-r', el.scrollLeft < el.scrollWidth - el.clientWidth - 2);
+  el.classList.toggle('fade-l', el.scrollLeft > 2);
+}
+const fadeQ = new Set();
+document.addEventListener('scroll', (e) => {
+  if (!e.target.matches?.(HSCROLL)) return;
+  if (!fadeQ.size) requestAnimationFrame(() => { fadeQ.forEach(setFade); fadeQ.clear(); }); // gộp về 1 lần mỗi khung hình
+  fadeQ.add(e.target);
+}, true);
+window.addEventListener('resize', () => updateFades());
+
+const hanim = new Map();
+const hsMax = (el) => el.scrollWidth - el.clientWidth;
+const hsClamp = (el, x) => Math.max(0, Math.min(hsMax(el), x));
+// Các điểm dừng của hàng có scroll-snap (banner căn giữa, thẻ sản phẩm căn trái).
+function hsSnaps(el) {
+  if (!el.matches('.hscroll, .banners')) return null; // hàng có scroll-snap trong CSS
+  const box = el.getBoundingClientRect(), pad = parseFloat(getComputedStyle(el).scrollPaddingLeft) || 0;
+  return [...el.children].map((c) => {
+    const r = c.getBoundingClientRect(), left = r.left - box.left + el.scrollLeft;
+    return hsClamp(el, getComputedStyle(c).scrollSnapAlign.includes('center') ? left + r.width / 2 - el.clientWidth / 2 : left - pad);
   });
 }
-document.addEventListener('scroll', (e) => { if (e.target.matches?.(HSCROLL)) updateFades(e.target.parentElement); }, true);
-window.addEventListener('resize', () => updateFades());
+const hsNearest = (snaps, x) => snaps.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a));
+function hsStop(el) {
+  const a = hanim.get(el);
+  if (a) { cancelAnimationFrame(a.raf); hanim.delete(el); }
+}
+function hsAnimate(el, target) {
+  let a = hanim.get(el);
+  if (!a) {
+    a = { pos: el.scrollLeft, snaps: hsSnaps(el) };
+    hanim.set(el, a);
+    el.classList.add('hs-free'); // tắt snap của trình duyệt trong lúc tự cuộn, tránh giật
+    const step = () => {
+      const d = a.target - a.pos;
+      if (Math.abs(d) < 0.5) {
+        el.scrollLeft = a.target; hanim.delete(el);
+        requestAnimationFrame(() => el.classList.remove('hs-free'));
+        return;
+      }
+      a.pos += d * 0.18;
+      el.scrollLeft = a.pos;
+      a.raf = requestAnimationFrame(step);
+    };
+    a.raf = requestAnimationFrame(step);
+  }
+  a.target = hsClamp(el, target);
+  if (a.snaps) a.target = hsNearest(a.snaps, a.target);
+  return a;
+}
+
 document.addEventListener('wheel', (e) => {
   const el = e.target.closest(HSCROLL);
   if (!el || el.scrollWidth <= el.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-  const max = el.scrollWidth - el.clientWidth;
-  if ((e.deltaY < 0 && el.scrollLeft <= 0) || (e.deltaY > 0 && el.scrollLeft >= max - 1)) return; // hết hàng thì để trang cuộn dọc tiếp
-  el.scrollLeft += e.deltaY;
+  const a = hanim.get(el), from = a ? a.target : el.scrollLeft;
+  const dy = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? el.clientWidth : 1);
+  if ((dy < 0 && from <= 0) || (dy > 0 && from >= hsMax(el) - 1)) return; // hết hàng thì để trang cuộn dọc tiếp
   e.preventDefault();
+  const snaps = a?.snaps || hsSnaps(el);
+  if (snaps) { // hàng có snap: mỗi nấc lăn sang đúng 1 ô
+    const next = dy > 0 ? snaps.find((s) => s > from + 1) : [...snaps].reverse().find((s) => s < from - 1);
+    hsAnimate(el, next ?? from);
+  } else hsAnimate(el, from + dy);
 }, { passive: false });
+
 let hdrag = null;
 document.addEventListener('pointerdown', (e) => {
   if (e.pointerType !== 'mouse' || e.button !== 0) return;
   const el = e.target.closest(HSCROLL);
-  if (el && el.scrollWidth > el.clientWidth) hdrag = { el, x: e.clientX, left: el.scrollLeft, moved: false };
+  if (!el || el.scrollWidth <= el.clientWidth) return;
+  hsStop(el);
+  hdrag = { el, x: e.clientX, left: el.scrollLeft, moved: false, pts: [{ x: e.clientX, t: e.timeStamp }] };
 });
 document.addEventListener('pointermove', (e) => {
   if (!hdrag) return;
   const dx = e.clientX - hdrag.x;
-  if (Math.abs(dx) > 6) hdrag.moved = true;
-  if (hdrag.moved) { hdrag.el.classList.add('dragging'); hdrag.el.scrollLeft = hdrag.left - dx; }
+  if (!hdrag.moved && Math.abs(dx) > 6) { hdrag.moved = true; hdrag.el.classList.add('dragging'); }
+  if (!hdrag.moved) return;
+  hdrag.el.scrollLeft = hdrag.left - dx;
+  hdrag.pts.push({ x: e.clientX, t: e.timeStamp });
+  while (hdrag.pts.length > 2 && e.timeStamp - hdrag.pts[0].t > 100) hdrag.pts.shift(); // chỉ giữ 100ms cuối để tính đà
 });
-document.addEventListener('pointerup', () => {
-  if (hdrag?.moved) {
-    const el = hdrag.el;
-    const stop = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
-    el.addEventListener('click', stop, true); // kéo xong thì không tính là bấm
-    setTimeout(() => { el.removeEventListener('click', stop, true); el.classList.remove('dragging'); }, 0);
-  }
+function endDrag(e) {
+  if (!hdrag) return;
+  const { el, moved, pts } = hdrag;
   hdrag = null;
-});
+  if (!moved) return;
+  const p0 = pts[0], p1 = pts[pts.length - 1];
+  const fresh = e.timeStamp - p1.t < 60; // dừng tay rồi mới thả thì không trôi
+  const v = fresh && p1.t > p0.t ? (p1.x - p0.x) / (p1.t - p0.t) : 0; // px/ms
+  hsAnimate(el, el.scrollLeft - v * 280);
+  const stop = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
+  el.addEventListener('click', stop, true); // kéo xong thì không tính là bấm
+  setTimeout(() => { el.removeEventListener('click', stop, true); el.classList.remove('dragging'); }, 0);
+}
+document.addEventListener('pointerup', endDrag);
+document.addEventListener('pointercancel', endDrag);
