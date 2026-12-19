@@ -733,8 +733,23 @@ const C = {
     App.save(); if (!C.capAll()) App.toast(`Đã thêm ${rows.length} sản phẩm vào giỏ`); App.go('cart');
   },
   togglePantry(sku) { const l = S().pantry; l.includes(sku) ? l.splice(l.indexOf(sku), 1) : l.push(sku); C.fridgeShown = false; App.save(); App.refresh(); },
+  // Tìm trong toàn bộ sản phẩm cửa hàng theo tên (không dấu), cộng thêm nguyên liệu AI nhận ra trong câu.
+  pantryMatches(text) {
+    const q = norm(text).trim(); if (!q) return [];
+    const byName = DB.data.products.filter((p) => norm(p.name).includes(q)).map((p) => p.sku);
+    return [...new Set([...byName, ...AI.detectIngredients(text)])].filter((s) => !S().pantry.includes(s));
+  },
+  pantrySearch() {
+    const v = $('#pantry-in').value; const m = C.pantryMatches(v);
+    $('#pantry-res').innerHTML = !v.trim() ? '' : `<div class="sec-title"><h3>Kết quả tìm kiếm (${m.length})</h3></div>` + (m.length ? `<div class="ptiles">${m.slice(0, 30).map((s) => C.ptile(s, false)).join('')}</div>` : '<span class="small muted">Không tìm thấy sản phẩm nào khớp.</span>');
+  },
   addPantryText() {
-    const f = AI.detectIngredients($('#pantry-in').value);
+    const v = $('#pantry-in').value; let f = AI.detectIngredients(v);
+    if (!f.length) {
+      const m = C.pantryMatches(v);
+      if (m.length > 1) { App.toast('Bấm vào sản phẩm trong kết quả tìm kiếm để thêm'); return; }
+      f = m;
+    }
     if (!f.length) { App.toast('Không nhận ra nguyên liệu. Thử: trứng, cà chua, thịt heo...'); return; }
     S().pantry = [...new Set([...S().pantry, ...f])]; C.fridgeShown = false; App.save(); App.refresh();
   },
@@ -1064,7 +1079,8 @@ const screens = {
       const pantry = S().pantry; const common = ['TH04', 'RAU03', 'TH02', 'TH08', 'TH01', 'TH07', 'TH05', 'RAU10', 'RAU05', 'RAU04', 'RAU09', 'RAU01', 'RAU12', 'RAU11', 'RAU18', 'RAU20', 'RAU07', 'RAU15', 'KH09', 'KH11'];
       const res = C.fridgeShown === true ? AI.fromPantry({ ...AI.parse(''), avoidP: [] }) : [];
       return `<p class="small muted">Đánh dấu những gì đang có. AI sẽ gợi ý món nấu được ngay, và trừ chúng khỏi giỏ khi Plan-to-Cart.</p>
-        <div class="search"><input id="pantry-in" placeholder="Gõ: còn 3 quả trứng, nửa bí đỏ..." onkeydown="if(event.key==='Enter')C.addPantryText()"><button class="btn xs" onclick="C.addPantryText()">Thêm</button></div>
+        <div class="search"><input id="pantry-in" placeholder="Tìm sản phẩm: trứng, cá hồi, nấm..." oninput="C.pantrySearch()" onkeydown="if(event.key==='Enter')C.addPantryText()"><button class="btn xs" onclick="C.addPantryText()">Thêm</button></div>
+        <div id="pantry-res"></div>
         <div class="sec-title"><h3>Đang có (${pantry.length})</h3>${pantry.length ? '<a onclick="S().pantry=[];C.fridgeShown=false;App.save();App.refresh()">Xóa hết</a>' : ''}</div>
         ${pantry.length ? `<div class="ptiles">${pantry.map((s) => C.ptile(s, true)).join('')}</div>` : '<span class="small muted">Chưa có gì. Bấm vào ảnh bên dưới để thêm.</span>'}
         <div class="sec-title"><h3>Chọn nhanh</h3></div>
