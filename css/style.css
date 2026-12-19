@@ -372,3 +372,9 @@ h1, h2, h3, h4 { margin: 0; line-height: 1.25; }
   .lang-switch.fixed span { display: none; }
   .lang-switch.fixed button { padding: 5px; }
 }
+
+/* Khách tự chia sản phẩm cho từng đợt giao */
+.split-row { border-top: 1px solid var(--line); padding: 10px 0 4px; margin-top: 8px; }
+.split-qty { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.split-qty > div { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.qty button:disabled { opacity: .3; }
