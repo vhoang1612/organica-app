@@ -167,8 +167,114 @@
   orders[4].pay.gatewayAmount = orders[4].total - 15000; // một giao dịch lệch để minh họa đối soát
   orders[3].vat = { company: 'Công ty TNHH Hà Linh', tax: '0312345678', email: 'ketoan@halinh.vn', sent: false };
 
+  // Đánh giá khen mẫu cho mọi sản phẩm: ghép ngẫu nhiên (có hạt giống cố định, nên lần nào mở app cũng như nhau)
+  // từ các câu dưới đây, không có hai đánh giá nào trùng nhau. {0} là tên sản phẩm (giữa câu thì viết thường chữ đầu). Bản tiếng Anh được thêm vào bảng dịch.
+  const REVIEW_POOL = {
+    veg: [
+      ['{0} tươi rói, giao tới vẫn còn giòn như mới hái.', 'The {0} arrived crisp and fresh, as if just picked.'],
+      ['{0} ăn ngọt tự nhiên, khác hẳn hàng ngoài chợ.', 'Such natural sweetness in the {0}, nothing like the market ones.'],
+      ['Mua {0} ở đây mấy lần rồi, lần nào cũng đều tay, không bị dập.', 'I have bought the {0} here several times and the quality never slips, nothing bruised.'],
+      ['{0} sạch sẽ, rửa sơ là chế biến được ngay.', 'The {0} came clean, a quick rinse and ready to cook.'],
+      ['Để tủ lạnh gần một tuần mà {0} vẫn tươi.', 'Almost a week in the fridge and the {0} stayed fresh.'],
+      ['{0} đóng gói gọn gàng, có ghi rõ nguồn gốc nông trại.', 'The {0} came neatly packed with the farm origin clearly labelled.'],
+      ['{0} hàng loại một, đều và đẹp, không có quả hay cọng nào hỏng.', 'Top-grade {0}, even and good-looking, not a single bad piece.'],
+      ['Nấu canh với {0} cả nhà khen ngọt nước.', 'I made soup with the {0} and the whole family loved how sweet the broth was.'],
+      ['{0} thơm đúng mùi tự nhiên, ăn là biết hàng hữu cơ.', 'The natural aroma of the {0} says organic right away.'],
+      ['Bé nhà mình vốn kén ăn mà ăn {0} hết sạch.', 'My picky little one finished all the {0}.'],
+      ['{0} có tem chứng nhận rõ ràng, mua yên tâm.', 'Clear certification label on the {0}, so I buy with peace of mind.'],
+      ['Giá {0} hợp lý so với chất lượng nhận được.', 'Fair price for {0} of this quality.'],
+    ],
+    meat: [
+      ['{0} tươi, thớ thịt săn chắc, không có mùi lạ.', 'Fresh, firm {0} with no odd smell.'],
+      ['{0} được đóng khay hút chân không, giao tới vẫn còn lạnh.', 'The {0} came vacuum-packed and still cold on arrival.'],
+      ['Nấu {0} xong thịt ngọt, không ra nhiều nước như hàng chợ.', 'The cooked {0} turned out sweet and did not leak water like market meat.'],
+      ['{0} sơ chế sạch sẽ, mình chỉ việc ướp rồi nấu.', 'The {0} came cleanly prepared, I just marinate and cook.'],
+      ['{0} có tem truy xuất nguồn gốc, quét mã là thấy trang trại.', 'Traceability label on the {0}: scan it and you see the farm.'],
+      ['Cả nhà khen {0} thơm và mềm, lần sau mua thêm.', 'The family loved how tender and tasty the {0} turned out, will buy more.'],
+      ['{0} chia phần vừa đủ một bữa, rất tiện cho nhà ít người.', 'Each pack of {0} is just right for one meal, handy for a small household.'],
+      ['Nhà có mẹ bầu nên mình chọn {0}, yên tâm hơn hẳn.', 'With a mum-to-be at home I chose the {0}, much more reassuring.'],
+      ['{0} đúng trọng lượng, cân lại không thiếu gram nào.', 'Exact weight on the {0}, not a gram short when I checked.'],
+      ['Ngăn đông vài hôm rồi rã đông {0} vẫn ngon như mới.', 'Frozen for a few days, the {0} still tasted great after thawing.'],
+    ],
+    dry: [
+      ['{0} đóng gói kỹ, có zip bảo quản rất tiện.', 'The {0} came well packed with a handy resealable zip.'],
+      ['{0} thơm, chất lượng ổn định qua nhiều lần mua.', 'Lovely aroma, and the {0} quality stays steady across orders.'],
+      ['Dùng {0} được vài tháng, cả nhà đều thích.', 'We have used the {0} for a few months and everyone likes it.'],
+      ['{0} có hạn dùng còn dài, ghi rõ ngày sản xuất.', 'Long shelf life on the {0}, production date clearly printed.'],
+      ['{0} vị đậm đà tự nhiên, không bị gắt.', 'Rich, natural taste from the {0}, never harsh.'],
+      ['Mua {0} làm quà biếu, người nhận khen bao bì đẹp.', 'I bought the {0} as a gift and they loved the packaging.'],
+      ['{0} nguyên liệu sạch, đọc thành phần rất yên tâm.', 'Clean ingredients in the {0}, the label is reassuring to read.'],
+      ['{0} giá tốt hơn siêu thị mà chất lượng ngang hàng nhập.', 'Paying less for the {0} than at the supermarket, and it matches imported quality.'],
+      ['Từ ngày đổi sang {0} mình thấy bữa ăn ngon hơn hẳn.', 'Since switching to the {0} our meals taste noticeably better.'],
+      ['{0} nấu nhanh, hợp cho nhà bận rộn như mình.', 'Ready in no time, the {0} saved many busy weeknights for us.'],
+    ],
+    care: [
+      ['{0} mùi thảo mộc dễ chịu, không hắc.', 'Pleasant herbal scent from the {0}, not harsh at all.'],
+      ['Dùng {0} không bị khô tay như loại hóa chất.', 'The {0} never dried out my hands like chemical products.'],
+      ['{0} dùng tiết kiệm, một chai được khá lâu.', 'A little {0} goes a long way, one bottle lasts quite a while.'],
+      ['Nhà có em bé nên mình chọn {0}, rất an tâm.', 'With a baby at home I chose the {0} and feel very reassured.'],
+      ['{0} làm sạch tốt mà vẫn dịu nhẹ.', 'The {0} cleaned well while staying gentle.'],
+      ['Da mình nhạy cảm mà dùng {0} không bị kích ứng.', 'My skin is sensitive but the {0} caused no irritation.'],
+      ['{0} bao bì thân thiện môi trường, rất thích.', 'Love that the {0} comes in eco-friendly packaging.'],
+      ['Đổi sang {0} được nửa năm, sẽ dùng lâu dài.', 'Switched to the {0} six months ago and will keep using it.'],
+    ],
+    // Câu thứ hai, dùng chung cho mọi sản phẩm
+    any: [
+      ['Giao hàng đúng khung giờ, shipper thân thiện.', 'Delivered right on time, friendly courier.'],
+      ['Sẽ tiếp tục ủng hộ Organica.', 'Will keep supporting Organica.'],
+      ['Đặt qua app rất nhanh, thanh toán tiện.', 'Ordering in the app is quick and payment is easy.'],
+      ['Đóng gói cẩn thận, có túi giữ lạnh.', 'Carefully packed with an insulated bag.'],
+      ['Đã giới thiệu cho mấy chị em cùng cơ quan.', 'Already recommended it to my coworkers.'],
+      ['Rất đáng tiền, 10 điểm.', 'Totally worth it, 10 out of 10.'],
+      ['Mua theo thực đơn tuần nên không bị thừa.', 'I buy by the weekly menu so nothing goes to waste.'],
+      ['Nhân viên tư vấn nhiệt tình.', 'The staff were really helpful.'],
+      ['Lần sau sẽ đặt số lượng nhiều hơn.', 'Next time I will order more.'],
+      ['Hàng đúng như mô tả trên app.', 'Exactly as described in the app.'],
+      ['Ông bà ở nhà cũng khen.', 'Even the grandparents approved.'],
+      ['Mình đã thành khách quen ở đây.', 'I have become a regular here.'],
+      ['Giao nhanh hơn mình nghĩ.', 'Delivered faster than I expected.'],
+      ['Có cả gợi ý công thức nấu rất hay.', 'The recipe suggestions are a nice touch.'],
+      ['Cảm ơn shop đã tặng kèm rau thơm.', 'Thanks for the free herbs.'],
+      ['Yên tâm cho cả nhà dùng hằng ngày.', 'I am happy to use it for the family every day.'],
+      ['Đổi trả cũng dễ nếu có vấn đề, nhưng mình chưa phải dùng tới.', 'Returns look easy too, though I have never needed one.'],
+      ['Tích điểm đổi voucher cũng rất lời.', 'Collecting points for vouchers is a nice bonus.'],
+    ],
+  };
+  const REVIEW_NAMES = {
+    ho: ['Nguyễn', 'Trần', 'Lê', 'Phạm', 'Hoàng', 'Huỳnh', 'Võ', 'Đặng', 'Bùi', 'Đỗ', 'Ngô', 'Dương', 'Lý', 'Vũ', 'Phan', 'Trương'],
+    dem: ['Thị', 'Văn', 'Minh', 'Ngọc', 'Thanh', 'Hồng', 'Quốc', 'Gia', 'Bảo', 'Thu', 'Đức', 'Khánh'],
+    ten: ['An', 'Bình', 'Chi', 'Dung', 'Giang', 'Hà', 'Hạnh', 'Hiếu', 'Hùng', 'Huyền', 'Khoa', 'Lan', 'Linh', 'Long', 'Mai', 'My', 'Nhi', 'Phúc', 'Phương', 'Quân', 'Tâm', 'Thảo', 'Trang', 'Tú', 'Uyên', 'Vy', 'Yến', 'Sơn'],
+  };
+  const sampleReviews = (list) => {
+    let seed = 20261219;
+    const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const pick = (a) => a[Math.floor(rnd() * a.length)];
+    const used = new Map(); // số lần mỗi câu đã dùng: luôn chọn câu ít dùng nhất để rải đều
+    const least = (pool, skip) => { const c = pool.filter((s) => !skip.includes(s)); const min = Math.min(...c.map((s) => used.get(s) || 0)); const s = pick(c.filter((x) => (used.get(x) || 0) === min)); used.set(s, min + 1); return s; };
+    const texts = new Set(), names = new Set(), out = [];
+    const en = window.I18N_EN || {};
+    list.forEach((p) => {
+      const pool = REVIEW_POOL[p.cat] || REVIEW_POOL.veg, taken = [];
+      const nameEn = (en[p.name] || p.name).replace(/^(?!(?:Ly|Dak|Hoa|Da) )\w/, (c) => c.toLowerCase()); // giữa câu tiếng Anh: viết thường, trừ địa danh
+      for (let i = 0; i < 3; i++) {
+        let vi, eng, name;
+        do {
+          const a = least(pool, taken), b = least(REVIEW_POOL.any, taken);
+          taken.push(a, b);
+          const one = rnd() < 0.3; // một số đánh giá chỉ có một câu
+          vi = a[0].replace('{0}', a[0].startsWith('{0}') ? p.name : p.name[0].toLowerCase() + p.name.slice(1)) + (one ? '' : ' ' + b[0]);
+          eng = a[1].replace('{0}', nameEn) + (one ? '' : ' ' + b[1]);
+        } while (texts.has(vi));
+        do name = `${pick(REVIEW_NAMES.ho)} ${pick(REVIEW_NAMES.dem)} ${pick(REVIEW_NAMES.ten)}`; while (names.has(name));
+        texts.add(vi); names.add(name); en[vi] = eng;
+        out.push({ id: `V-${p.sku}-${i + 1}`, sku: p.sku, customer: name, stars: rnd() < 0.8 ? 5 : 4, text: vi, reply: '', hidden: false });
+      }
+    });
+    return out;
+  };
+
   window.SEED = {
-    version: 5,
+    version: 6,
     products, recipes, customers, orders,
     vouchers: [
       { code: 'CHAOBAN', name: 'Giảm 15% đơn đầu tiên', type: 'percent', value: 15, max: 100000, min: 200000, rule: 'first', active: true, expires: iso(30) },
@@ -214,6 +320,7 @@
       { id: 'V3', sku: 'RAU01', customer: 'Lê Hoàng Nam', stars: 5, text: 'Rau giòn, không bị héo.', reply: '', hidden: false },
       { id: 'V4', sku: 'TR02', customer: 'Khách ẩn danh', stars: 1, text: 'Quảng cáo link lạ www.mua-re.xyz', reply: '', hidden: false },
       { id: 'V5', sku: null, customer: 'Trần Thu Hà', stars: 3, text: 'Shipper giao trễ 30 phút so với khung giờ.', reply: '', hidden: false },
+      ...sampleReviews(products),
     ],
     faq: [
       { q: 'Rau bị dập khi nhận thì làm sao?', a: 'Chụp ảnh và gửi yêu cầu đổi trả trong mục Đơn hàng trong vòng 24 giờ, Organica sẽ hoàn tiền hoặc giao bù.' },

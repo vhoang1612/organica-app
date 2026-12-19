@@ -62,6 +62,12 @@ const DB = {
       d.products.forEach((p) => { if (p.cat === 'fresh') p.cat = p.sku.startsWith('TH') ? 'meat' : 'veg'; });
       d.version = 5;
     }
+    // Bản 5 → 6 thêm đánh giá khen mẫu cho từng sản phẩm: giữ nguyên dữ liệu đã lưu.
+    if (d && d.version === 5) {
+      const has = new Set(d.reviews.map((v) => v.id));
+      d.reviews.push(...structuredClone(SEED.reviews.filter((v) => !has.has(v.id))));
+      d.version = 6;
+    }
     this.data = d && d.version === SEED.version ? d : structuredClone(SEED);
     // Đã bỏ phương thức Napas: đơn cũ lưu trong trình duyệt chuyển sang thẻ để không lỗi khi hiển thị.
     [...this.data.orders.map((o) => o.pay), ...(this.data.failedTx || [])].forEach((x) => { if (x.method === 'napas') x.method = 'card'; });
