@@ -354,7 +354,11 @@ h1, h2, h3, h4 { margin: 0; line-height: 1.25; }
 
 /* Cuộn ngang: con trỏ kéo và viền mờ báo còn nội dung */
 .chips:not(.wrap), .hscroll, .banners { cursor: grab; }
-.chips.dragging, .hscroll.dragging, .banners.dragging { cursor: grabbing; scroll-snap-type: none; user-select: none; }
+.chips:not(.wrap), .hscroll, .banners { overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+.hscroll { scroll-snap-type: x proximity; scroll-padding-inline: 16px; }
+.hscroll > * { scroll-snap-align: start; }
+.chips.dragging, .hscroll.dragging, .banners.dragging { cursor: grabbing; user-select: none; }
+.chips.dragging, .hscroll.dragging, .banners.dragging, .hs-free { scroll-snap-type: none; }
 .chips.dragging *, .hscroll.dragging *, .banners.dragging * { pointer-events: none; }
 .fade-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
 .fade-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent); }
