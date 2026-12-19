@@ -535,12 +535,18 @@ const C = {
   // Thanh trượt ngân sách theo thang log: 100.000đ ở đầu, 100.000.000đ ở cuối, khoảng 1–5 triệu vẫn dễ kéo.
   budVal(pos) { const v = 1e5 * 1000 ** (pos / 1000); const st = v < 1e6 ? 1e4 : v < 1e7 ? 1e5 : 1e6; return Math.round(v / st) * st; },
   budPos(v) { return Math.round((1000 * Math.log(v / 1e5)) / Math.log(1000)); },
-  budClamp(v) { return Math.max(1e5, Math.min(1e8, v || 0)); },
-  budPreview(v, typing) {
-    const b = C.budClamp(v); $('#pf-bud-lbl').textContent = fmt(b); document.querySelector('input[aria-label="Ngân sách"]').value = C.budPos(b);
-    if (!typing) $('#pf-bud').value = b.toLocaleString('vi-VN');
+  // Ô số tiền: gõ tới đâu nhãn và thanh trượt theo tới đó. Lưu ngay nhưng không vẽ lại trang, để không mất cú bấm "Lưu hồ sơ".
+  budSet(v, from) {
+    const ok = v >= 1e5 && v <= 1e8;
+    $('#pf-bud-lbl').textContent = fmt(v || 0);
+    $('#pf-bud-err').hidden = ok || from !== 'typing';
+    if (from !== 'slider') $('#pf-bud-range').value = C.budPos(Math.max(1e5, Math.min(1e8, v || 1e5)));
+    if (from !== 'typing') $('#pf-bud').value = v.toLocaleString('vi-VN');
+    if (ok) { S().profile.budget = v; C.pfSave(); }
   },
-  pfBudget(v) { C.pf('budget', C.budClamp(v)); },
+  // Rời ô: số ngoài khoảng thì kẹp lại, ô trống thì giữ ngân sách cũ.
+  budNum(raw) { return +raw.replace(/\D/g, ''); }, // bỏ dấu chấm ngăn cách: "1.800.000" là 1800000
+  budCommit(raw) { const v = C.budNum(raw); C.budSet(v ? Math.max(1e5, Math.min(1e8, v)) : S().profile.budget, 'commit'); },
   pfPeople(d) {
     const pf = S().profile;
     pf.people = Math.max(1, Math.min(10, pf.people + d));
@@ -552,7 +558,7 @@ const C = {
   pfAllergy(a) { const l = S().profile.allergies; l.includes(a) ? l.splice(l.indexOf(a), 1) : l.push(a); C.pfSave(); App.refresh(); },
   saveProfile() {
     const pf = S().profile;
-    pf.avoid = $('#pf-avoid').value; pf.done = true;
+    pf.avoid = $('#pf-avoid').value; pf.done = true; C.budCommit($('#pf-bud').value);
     C.pfSave(); App.toast('Đã lưu hồ sơ gia đình'); App.go('home');
   },
 
@@ -981,11 +987,11 @@ const screens = {
       ${pf.members.map((m, i) => `<div class="row gap mt"><input class="input" style="flex:1.4" value="${esc(m.role)}" onchange="C.pfMember(${i},'role',this.value)" aria-label="Vai trò"><input class="input" style="flex:1" type="number" min="0" max="110" value="${m.age}" onchange="C.pfMember(${i},'age',this.value)" aria-label="Tuổi"><span class="small muted">tuổi</span></div>`).join('')}</div>
       <div class="sec-title"><h3>Chế độ ăn</h3></div><div class="chips wrap">${Object.entries(DIET).map(([k, v]) => `<button class="chip ${pf.diet === k ? 'on' : ''}" onclick="C.pf('diet','${k}')">${v}</button>`).join('')}</div>
       <div class="sec-title"><h3>Dị ứng</h3></div><div class="chips wrap">${['tôm', 'cá', 'trứng', 'đậu nành', 'gluten', 'hạt'].map((a) => `<button class="chip ${pf.allergies.includes(a) ? 'on' : ''}" onclick="C.pfAllergy('${a}')">${a}</button>`).join('')}</div>
-      <div class="field mt"><label>Nguyên liệu không thích / cần tránh</label><input id="pf-avoid" class="input" value="${esc(pf.avoid)}" onchange="C.pf('avoid', this.value)" placeholder="Ví dụ: hành sống, rau mùi"></div>
+      <div class="field mt"><label>Nguyên liệu không thích / cần tránh</label><input id="pf-avoid" class="input" value="${esc(pf.avoid)}" onchange="S().profile.avoid = this.value; C.pfSave()" placeholder="Ví dụ: hành sống, rau mùi"></div>
       <div class="card"><div class="row between"><b>Ngân sách mỗi tuần</b><b class="price" id="pf-bud-lbl">${fmt(pf.budget)}</b></div>
-        <input type="range" min="0" max="1000" step="1" value="${C.budPos(pf.budget)}" style="width:100%;accent-color:var(--pri)" oninput="C.budPreview(C.budVal(+this.value))" onchange="C.pfBudget(C.budVal(+this.value))" aria-label="Ngân sách">
-        <div class="row gap mt"><input id="pf-bud" class="input" inputmode="numeric" value="${pf.budget.toLocaleString('vi-VN')}" oninput="C.budPreview(+this.value.replace(/\D/g, ''), true)" onchange="C.pfBudget(+this.value.replace(/\D/g, ''))" aria-label="Nhập ngân sách"><span class="small muted" style="white-space:nowrap">đ / tuần</span></div>
-        <div class="small muted">Từ 100.000đ đến 100.000.000đ. Kéo thanh hoặc gõ số tiền.</div></div>
+        <input id="pf-bud-range" type="range" min="0" max="1000" step="1" value="${C.budPos(pf.budget)}" style="width:100%;accent-color:var(--pri)" oninput="C.budSet(C.budVal(+this.value), 'slider')" aria-label="Ngân sách">
+        <div class="row gap mt"><input id="pf-bud" class="input" inputmode="numeric" value="${pf.budget.toLocaleString('vi-VN')}" oninput="C.budSet(C.budNum(this.value), 'typing')" onchange="C.budCommit(this.value)" aria-label="Nhập ngân sách"><span class="small muted" style="white-space:nowrap">đ / tuần</span></div>
+        <div class="small muted">Từ 100.000đ đến 100.000.000đ. Kéo thanh hoặc gõ số tiền.</div><p class="err-msg" id="pf-bud-err" hidden>Ngân sách phải từ 100.000đ đến 100.000.000đ.</p></div>
       <button class="btn mt2" onclick="C.saveProfile()">Lưu hồ sơ</button>`;
     },
   },

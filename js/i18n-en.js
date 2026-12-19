@@ -1739,4 +1739,5 @@ window.I18N_EN = {
   "đ / tuần": "đ / week",
   "Nhập ngân sách": "Enter budget",
   "Từ 100.000đ đến 100.000.000đ. Kéo thanh hoặc gõ số tiền.": "From 100.000đ to 100.000.000đ. Drag the slider or type an amount.",
+  "Ngân sách phải từ 100.000đ đến 100.000.000đ.": "Budget must be between 100.000đ and 100.000.000đ.",
 };

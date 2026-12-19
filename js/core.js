@@ -105,7 +105,7 @@ const App = {
     try { saved = JSON.parse(localStorage.getItem(cfg.key) || '{}'); } catch (e) { /* bỏ qua */ }
     this.state = Object.assign(structuredClone(cfg.defaults), saved);
     window.addEventListener('hashchange', () => { this.close(); this.render(); });
-    window.addEventListener('storage', (e) => { if (e.key === DB.KEY) this.render(true); });
+    window.addEventListener('storage', (e) => { if (e.key === DB.KEY && !document.activeElement?.matches('input, textarea')) this.render(true); }); // đang gõ thì không vẽ lại kẻo mất chữ
     $('#desc-fab').onclick = () => document.body.classList.toggle('show-desc');
     this.render();
     setInterval(() => document.querySelectorAll('[data-clock]').forEach((el) => (el.textContent = new Date().toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }))), 10000);
