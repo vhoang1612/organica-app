@@ -118,8 +118,10 @@ const AI = {
     const t = norm(text);
     const o = { days: S().plan?.days || 7, people: pf.people, diet: pf.diet, groups: [], avoidP: [], avoidA: [...pf.allergies], avoidS: [], budget: pf.budget, maxTime: 0, maxKcal: 0, meal: '', understood: [] };
     pf.members.forEach((m) => { if (m.age <= 3) o.groups.push('baby'); if (m.age >= 60) o.groups.push('elder'); });
+    if (pf.avoid) o.avoidS = this.scan(pf.avoid).have; // "Nguyên liệu không thích / cần tránh" trong hồ sơ
     let m;
     if ((m = t.match(/(\d+)\s*(nguoi|thanh vien|mieng an|suat)/))) { o.people = +m[1]; o.understood.push(o.people + ' người'); }
+    o.serv = o.people === pf.people ? this.servings(pf.members) : o.people;
     if ((m = t.match(/(\d+)\s*ngay/))) { o.days = Math.min(7, Math.max(3, +m[1])); o.understood.push(o.days + ' ngày'); }
     else if (/ca tuan|mot tuan|1 tuan|tuan nay|tuan toi/.test(t) && !/\/\s*tuan|moi tuan/.test(t)) o.days = 7;
     const diets = [[/an chay|\bchay\b|vegan/, 'veg'], [/giam can|an kieng|giam beo|giu dang|giam mo/, 'weightloss'], [/eat ?clean|healthy|lanh manh/, 'eatclean'], [/suc khoe|tieu duong|huyet ap|bo duong|mo mau|gout|it duong|khong duong/, 'health'], [/com nha|truyen thong/, 'home']];
@@ -152,7 +154,10 @@ const AI = {
     return o;
   },
   // Ngân sách trong hồ sơ là cho cả tuần: chia đều 21 bữa và số người để ra mức tiền tối đa mỗi phần ăn.
-  perServing(o) { return o.budget / (7 * 3 * o.people); },
+  perServing(o) { return o.budget / (7 * 3 * (o.serv || o.people)); },
+  // Khẩu phần theo tuổi, tính bằng suất người lớn: bé 0–3 tuổi ăn nửa suất, trẻ 4–11 tuổi 0,7 suất.
+  portion(age) { return age <= 3 ? 0.5 : age <= 11 ? 0.7 : 1; },
+  servings(members) { return members.reduce((s, m) => s + this.portion(m.age), 0); },
   // Gợi ý món: lọc cứng theo dị ứng, món cần tránh, bữa, calo, thời gian, nguyên liệu và ngân sách; xếp theo độ hợp với nhu cầu.
   suggest(o, f = {}, n = 3, skip = 0) {
     const target = this.perServing(o); const pantry = S().pantry;
@@ -337,8 +342,8 @@ const AI = {
     const rec = (i) => DB.recipe(i.rid);
     const pantry = S().pantry;
     let s = rnd() * 2.2;
-    if (r.diets.includes(o.diet)) s += 3;
-    o.groups.forEach((g) => { if (r.groups.includes(g)) s += 2; });
+    if (r.diets.includes(o.diet)) s += 5; // hồ sơ gia đình nặng hơn các tiêu chí phụ
+    o.groups.forEach((g) => { if (r.groups.includes(g)) s += 3; });
     if (o.maxTime && r.time > o.maxTime) s -= 3;
     const hit = r.ing.filter((i) => pantry.includes(i.sku)).length;
     if (hit) s += (2.5 * hit) / r.ing.length + (d < 3 ? 1 : 0.3); // đồ có sẵn trong tủ nên dùng sớm
@@ -362,6 +367,8 @@ const AI = {
       for (const meal of ['B', 'L', 'D']) {
         let cands = recs.filter((r) => r.meals.includes(meal) && !items.some((i) => i.rid === r.id));
         if (!cands.length) cands = recs.filter((r) => r.meals.includes(meal));
+        const dm = cands.filter((r) => r.diets.includes(o.diet));
+        if (dm.length) cands = dm; // còn món đúng chế độ ăn trong hồ sơ thì chỉ chọn trong số đó
         const cheap = o.budget ? cands.filter((r) => this.serveCost(r) <= this.perServing(o)) : [];
         if (cheap.length) cands = cheap; // còn món trong ngân sách thì chỉ chọn trong số đó
         if (!cands.length) continue;
@@ -370,38 +377,44 @@ const AI = {
         best.ing.forEach((i) => (used[i.sku] = (used[i.sku] || 0) + 1));
       }
     }
-    const plan = { days: o.days, people: o.people, start: addDays(todayIso(), 1), items, seed, opts: o, skip: [], pf: this.pfSig() };
+    const plan = { days: o.days, people: o.people, start: addDays(todayIso(), 1), items, seed, opts: o, skip: [], pf: this.pfSig(), serv: o.serv || o.people };
     if (o.budget) this.fitBudget(plan, recs, o.budget * o.days / 7);
     plan.notes = this.explain(plan, o, recs.length);
     return plan;
   },
   // Dấu vân tay hồ sơ gia đình lúc tạo thực đơn: hồ sơ đổi thì thực đơn phải theo.
-  pfSig() { const p = S().profile; return JSON.stringify([p.people, p.members.map((m) => m.age), p.diet, p.allergies, p.budget]); },
+  pfSig() { const p = S().profile; return JSON.stringify([p.people, p.members.map((m) => m.age), p.diet, p.allergies, p.budget, p.avoid]); },
   // Hồ sơ đã đổi sau khi tạo thực đơn: lấy lại số người, chế độ ăn, dị ứng, ngân sách, nhóm tuổi từ hồ sơ; giữ số ngày, món cần tránh khác và seed.
   syncPlan() {
     const pl = S().plan; if (!pl || pl.pf === this.pfSig()) return;
     const b = this.parse('');
-    const o = { ...pl.opts, people: b.people, diet: b.diet, budget: b.budget, avoidA: b.avoidA, groups: [...new Set([...b.groups, ...pl.opts.groups.filter((g) => g !== 'baby' && g !== 'elder')])], understood: [] };
+    const o = { ...pl.opts, people: b.people, serv: b.serv, diet: b.diet, budget: b.budget, avoidA: b.avoidA, avoidS: b.avoidS, groups: [...new Set([...b.groups, ...pl.opts.groups.filter((g) => g !== 'baby' && g !== 'elder')])], understood: [] };
     S().plan = { ...this.plan(o, pl.seed), skip: pl.skip || [] }; App.save();
   },
   cost(plan) { return this.cart(plan).filter((x) => !x.skipped).reduce((s, x) => s + x.cost, 0); },
   // Tiền mua thật tính theo gói nguyên (mật ong, dầu ô liu... dùng ít nhưng phải mua cả chai), nên sau khi xếp món
   // vẫn có thể vượt ngân sách: đổi dần món làm tổng tiền giảm nhiều nhất cho tới khi vừa ngân sách.
-  fitBudget(plan, recs, budget) {
+  // Ưu tiên đổi sang món hợp hồ sơ không kém món cũ (chế độ ăn, nhóm tuổi); chỉ khi hết cách mới nới điều kiện này.
+  fit(r, o) { return (r.diets.includes(o.diet) ? 2 : 0) + o.groups.filter((g) => r.groups.includes(g)).length; },
+  fitBudget(plan, recs, budget, strict = true) {
+    const o = plan.opts;
     for (let k = 0, cur = this.cost(plan); k < 40 && cur > budget; k++) {
       let best = null;
       plan.items.forEach((it, i) => recs.forEach((r) => {
         if (r.id === it.rid || !r.meals.includes(it.meal) || plan.items.filter((x) => x.rid === r.id).length >= 2) return;
+        if (strict && this.fit(r, o) < this.fit(DB.recipe(it.rid), o)) return;
         const old = it.rid; it.rid = r.id; const c = this.cost(plan); it.rid = old;
         if (c < cur && (!best || c < best.c)) best = { i, rid: r.id, c };
       }));
-      if (!best) break;
+      if (!best) { if (strict) this.fitBudget(plan, recs, budget, false); return; }
       plan.items[best.i].rid = best.rid; cur = best.c;
     }
   },
   explain(plan, o, allowedCount) {
     const notes = [];
     const recs = plan.items.map((i) => DB.recipe(i.rid));
+    const pf = S().profile;
+    if (plan.people === pf.people) notes.push(`Theo hồ sơ gia đình: ${pf.members.map((m) => `${esc(m.role)} ${m.age} tuổi`).join(', ')}, tính khẩu phần bằng ${String(+(plan.serv || plan.people).toFixed(1)).replace('.', ',')} suất người lớn (bé dưới 4 tuổi nửa suất, trẻ 4–11 tuổi 0,7 suất). Chế độ ${DIET[o.diet]}: ${recs.filter((r) => r.diets.includes(o.diet)).length}/${recs.length} món.`);
     const uses = {};
     recs.forEach((r) => r.ing.forEach((i) => (uses[i.sku] = (uses[i.sku] || 0) + 1)));
     const pantryUsed = S().pantry.filter((s) => uses[s]);
@@ -412,7 +425,7 @@ const AI = {
     recs.forEach((r) => (pc[r.protein] = (pc[r.protein] || 0) + 1));
     notes.push(`Đa dạng: ${new Set(recs.map((r) => r.id)).size} món khác nhau, xoay vòng đạm ${Object.entries(pc).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${PROTEIN[k]} ${n}`).join(', ')}; cách chế biến gồm ${[...new Set(recs.map((r) => r.method))].slice(0, 6).join(', ')}.`);
     if (o.groups.length) notes.push(`Phù hợp ${o.groups.map((g) => `${GROUP[g].toLowerCase()} (${recs.filter((r) => r.groups.includes(g)).length} món)`).join(', ')}.`);
-    if (o.avoidA.length || o.avoidP.length) notes.push(`Đã loại các món có ${[...new Set([...o.avoidA, ...o.avoidP.map((p) => PROTEIN[p])])].join(', ')} (còn ${allowedCount} món phù hợp để chọn).`);
+    if (o.avoidA.length || o.avoidP.length || o.avoidS?.length) notes.push(`Đã loại các món có ${[...new Set([...o.avoidA, ...o.avoidP.map((p) => PROTEIN[p]), ...(o.avoidS || []).map((x) => P(x).name.toLowerCase())])].join(', ')} (còn ${allowedCount} món phù hợp để chọn).`);
     const cost = this.cart(plan).filter((x) => !x.skipped).reduce((s, x) => s + x.cost, 0);
     notes.push(`Chi phí nguyên liệu ước tính ${fmt(cost)} cho ${plan.people} người${o.budget ? `, ${cost <= o.budget ? 'nằm trong' : 'vượt'} ngân sách ${fmt(o.budget)}` : ''}.`);
     const subs = this.cart(plan).filter((x) => x.from);
@@ -424,7 +437,7 @@ const AI = {
     const need = {};
     plan.items.forEach((it) => DB.recipe(it.rid).ing.forEach((i) => {
       const n = need[i.sku] || (need[i.sku] = { qty: 0, firstDay: it.day, dishes: 0 });
-      n.qty += i.qty * plan.people; n.dishes++; n.firstDay = Math.min(n.firstDay, it.day);
+      n.qty += i.qty * (plan.serv || plan.people); n.dishes++; n.firstDay = Math.min(n.firstDay, it.day);
     }));
     return Object.entries(need).map(([sku, n]) => {
       let p = P(sku); let from = null;
@@ -1011,7 +1024,7 @@ const screens = {
         <div class="chips mt">${[3, 4, 5, 6, 7].map((n) => `<button class="chip ${pl.days === n ? 'on' : ''}" onclick="C.planDays(${n})">${n} ngày</button>`).join('')}</div></div>
       <details class="note-box mt"><summary><b>✨ Vì sao AI chọn thực đơn này?</b></summary><ul>${pl.notes.map((n) => `<li>${n}</li>`).join('')}</ul></details>
       <div class="row gap mt"><button class="btn sm soft grow" onclick="C.regen()">🔄 Gợi ý khác</button><button class="btn sm ghost grow" onclick="App.go('today')">👩‍🍳 Hôm nay nấu gì</button></div>
-      <div class="mt">${[...Array(pl.days).keys()].map((d) => `<div class="day"><h4>${d === 0 ? 'Ngày mai · ' : ''}${dmy(addDays(pl.start, d))}</h4>${pl.items.map((it, idx) => (it.day !== d ? '' : (() => { const r = DB.recipe(it.rid); const hasP = r.ing.some((i) => S().pantry.includes(i.sku)); return `<div class="meal" onclick="App.go('recipe/${r.id}')">${rimg(r, 'xs')}<div class="grow"><div class="lbl">${MEAL[it.meal]}${hasP ? ' · <span style="color:var(--pri)">dùng đồ có sẵn</span>' : ''}</div><div class="nm">${esc(r.name)}</div><div class="small muted">${r.time} phút · ${r.kcal} kcal</div></div><button class="swap" onclick="event.stopPropagation();C.swapOptions(${idx})" aria-label="Đổi món">🔄</button></div>`; })())).join('')}</div>`).join('')}</div>
+      <div class="mt">${[...Array(pl.days).keys()].map((d) => `<div class="day"><h4>${d === 0 ? 'Ngày mai · ' : ''}${dmy(addDays(pl.start, d))}</h4>${pl.items.map((it, idx) => (it.day !== d ? '' : (() => { const r = DB.recipe(it.rid); const hasP = r.ing.some((i) => S().pantry.includes(i.sku)); const gs = pl.opts.groups.filter((g) => r.groups.includes(g)); return `<div class="meal" onclick="App.go('recipe/${r.id}')">${rimg(r, 'xs')}<div class="grow"><div class="lbl">${MEAL[it.meal]}${hasP ? ' · <span style="color:var(--pri)">dùng đồ có sẵn</span>' : ''}${gs.length ? ` · <span style="color:var(--sun)">hợp ${gs.map((g) => GROUP[g].toLowerCase()).join(', ')}</span>` : ''}</div><div class="nm">${esc(r.name)}</div><div class="small muted">${r.time} phút · ${r.kcal} kcal</div></div><button class="swap" onclick="event.stopPropagation();C.swapOptions(${idx})" aria-label="Đổi món">🔄</button></div>`; })())).join('')}</div>`).join('')}</div>
       <div class="sticky-foot"><button class="btn acc" onclick="App.go('plantocart')">🛒 Plan-to-Cart · ${rows.filter((x) => !x.skipped).length} sản phẩm</button></div>`;
     },
   },

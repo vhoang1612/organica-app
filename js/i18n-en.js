@@ -1727,4 +1727,9 @@ window.I18N_EN = {
   "Món gợi ý và thực đơn nằm trong ngân sách tuần ở Hồ sơ gia đình; hiểu câu phủ định (\"không ăn cá\") và nhớ câu trước": "Suggested dishes and meal plans stay within the weekly budget in the Family profile; understands negatives (\"no fish\") and remembers the previous message",
   "Gõ: \"Bà bầu ăn cá hồi được không?\"": "Type: \"Bà bầu ăn cá hồi được không?\" (Can pregnant women eat salmon?)",
   "Gõ: \"Tối nay ăn gì?\" rồi \"không ăn cá\"": "Type: \"Tối nay ăn gì?\" then \"không ăn cá\" (What's for dinner? / no fish)",
+  "Theo hồ sơ gia đình: {0}, tính khẩu phần bằng {1} suất người lớn (bé dưới 4 tuổi nửa suất, trẻ 4–11 tuổi 0,7 suất). Chế độ {2}: {3}/{4} món.": "From your family profile: {0}; portions count as {1} adult servings (under 4: half, ages 4–11: 0.7). {2} diet: {3}/{4} dishes.",
+  "hợp bé ăn dặm": "good for babies",
+  "hợp người lớn tuổi": "good for seniors",
+  "hợp mẹ bầu": "good for pregnancy",
+  "hợp dân văn phòng bận rộn": "good for busy people",
 };
