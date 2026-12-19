@@ -17,6 +17,8 @@ python -m http.server 8000
 
 rồi mở `http://localhost:3000` (hoặc `http://localhost:8000`).
 
+Các file JS/CSS được gắn `?v=5` trong 3 file HTML để trình duyệt không dùng bản cũ đã lưu. Khi sửa JS hoặc CSS, tăng số này (ví dụ `?v=6`) ở cả 3 file HTML.
+
 ## Tài khoản thử
 
 - Khách hàng: bấm **Đăng nhập** (đã điền sẵn) hoặc Face ID. Mã OTP: `123456`.
