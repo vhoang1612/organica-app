@@ -596,10 +596,31 @@ const C = {
   setDeliveries(k) {
     const days = S().plan?.days || 7;
     const offs = k === 1 ? [1] : k === 2 ? [1, Math.ceil(days / 2) + 1] : [1, Math.ceil(days / 3) + 1, Math.ceil((2 * days) / 3) + 1];
-    S().delivery = { k, list: offs.map((o, i) => ({ date: addDays(todayIso(), o), slot: S().delivery.list[i]?.slot || DB.data.settings.slots[1] })) };
+    S().delivery = { k, list: offs.map((o, i) => ({ date: addDays(todayIso(), o), slot: S().delivery.list[i]?.slot || DB.data.settings.slots[1] })), split: k === S().delivery.k ? S().delivery.split : undefined };
     App.save(); App.refresh();
   },
   setDel(i, k, v) { S().delivery.list[i][k] = v; App.save(); },
+  // Số lượng của một sản phẩm ở từng đợt. Khách chưa tự chia thì cả số lượng vào đợt theo lịch nấu.
+  alloc(sku) {
+    const dl = S().delivery; const it = S().cart[sku]; const n = it ? it.single + it.menu : 0;
+    const a = Array(dl.k).fill(0); const c = dl.split?.[sku];
+    if (!c) { a[C.deliveryOf(sku)] = n; return a; }
+    c.slice(0, dl.k).forEach((q, i) => (a[i] = Math.max(0, q | 0)));
+    let diff = n - a.reduce((x, q) => x + q, 0); // giỏ đổi số lượng sau khi chia: thêm vào đợt 1, bớt từ đợt cuối
+    if (diff > 0) a[0] += diff;
+    for (let i = dl.k - 1; diff < 0 && i >= 0; i--) { const t = Math.min(a[i], -diff); a[i] -= t; diff += t; }
+    return a;
+  },
+  // + ở đợt i lấy 1 từ đợt khác đang nhiều nhất; − ở đợt i trả 1 về đợt 1 (hoặc đợt 2 nếu i là đợt 1). Tổng luôn giữ nguyên.
+  moveQty(sku, i, d) {
+    const a = C.alloc(sku);
+    if (d > 0) { const j = a.map((q, x) => x).filter((x) => x !== i && a[x] > 0).sort((x, y) => a[y] - a[x])[0]; if (j == null) return; a[j]--; a[i]++; }
+    else { if (!a[i]) return; a[i]--; a[i === 0 ? 1 : 0]++; }
+    (S().delivery.split || (S().delivery.split = {}))[sku] = a;
+    App.save(); App.refresh();
+  },
+  resetSplit() { delete S().delivery.split; App.save(); App.refresh(); },
+  toggleSplit() { S().delivery.edit = !S().delivery.edit; App.save(); App.refresh(); },
   deliveryOf(sku) {
     const it = S().cart[sku]; const k = S().delivery.k;
     if (!P(sku).perish || k === 1 || !it.menu) return 0;
@@ -682,7 +703,7 @@ const C = {
     if (C.pay?.step === 'done') return;
     const d = C.draft(); const c = me(); const st = S();
     const id = C.pay.code; C.pay.step = 'done';
-    const groups = st.delivery.list.map((x, i) => ({ no: i + 1, date: x.date, slot: x.slot, status: 'pending', cancelled: false, skus: d.items.filter((it) => C.deliveryOf(it.sku) === i).map((it) => it.sku) })).filter((g) => g.skus.length);
+    const groups = st.delivery.list.map((x, i) => { const qty = {}; d.items.forEach((it) => { const q = C.alloc(it.sku)[i]; if (q) qty[it.sku] = q; }); return { no: i + 1, date: x.date, slot: x.slot, status: 'pending', cancelled: false, skus: Object.keys(qty), qty }; }).filter((g) => g.skus.length);
     const recipes = d.isMenu && st.plan ? [...new Set(st.plan.items.map((i) => i.rid))] : [];
     const order = {
       id, customer: st.user, name: c.name, phone: c.phone, address: st.addresses[0].text, created: new Date().toISOString(),
@@ -1205,8 +1226,10 @@ const screens = {
         ${dry.length ? `<div class="card"><b>🌾 Hàng khô & đồ dùng (${dry.length})</b>${dry.map(row).join('')}</div>` : ''}
         ${st.plan && d.isMenu ? `<button class="link mt" onclick="App.go('today')">👩‍🍳 Xem cách nấu các món trong thực đơn</button>` : ''}
         <div class="card mt"><b>🚚 Chia đợt giao theo lịch nấu</b><div class="chips mt">${[1, 2, 3].map((k) => `<button class="chip ${dl.k === k ? 'on' : ''}" onclick="C.setDeliveries(${k})">${k} đợt</button>`).join('')}</div>
-          ${dl.list.map((x, i) => { const skus = keys.filter((k) => C.deliveryOf(k) === i); return `<div class="card" style="box-shadow:none;border:1px solid var(--line);margin-top:10px"><div class="row between"><b>Đợt ${i + 1}</b><span class="small muted">${skus.length} sản phẩm</span></div><div class="row gap mt"><select class="input" onchange="C.setDel(${i},'date',this.value);App.refresh()">${[...Array(8).keys()].slice(1).map((o) => { const v = addDays(todayIso(), o); return `<option value="${v}" ${v === x.date ? 'selected' : ''}>${dmy(v)}</option>`; }).join('')}</select><select class="input" onchange="C.setDel(${i},'slot',this.value)">${DB.data.settings.slots.map((s) => `<option ${s === x.slot ? 'selected' : ''}>${s}</option>`).join('')}</select></div><div class="small muted mt">${skus.map((k) => P(k).name).join(', ') || 'Chưa có sản phẩm'}</div></div>`; }).join('')}
-          ${dl.k > 1 ? `<p class="small muted mt">Hàng tươi được xếp vào đợt gần ngày nấu nhất. Mỗi đợt sau tính phí giao lạnh ${fmt(DB.data.settings.chillFee)}.</p>` : ''}</div>
+          ${dl.list.map((x, i) => { const skus = keys.filter((k) => C.alloc(k)[i] > 0); return `<div class="card" style="box-shadow:none;border:1px solid var(--line);margin-top:10px"><div class="row between"><b>Đợt ${i + 1}</b><span class="small muted">${skus.length} sản phẩm</span></div><div class="row gap mt"><select class="input" onchange="C.setDel(${i},'date',this.value);App.refresh()">${[...Array(8).keys()].slice(1).map((o) => { const v = addDays(todayIso(), o); return `<option value="${v}" ${v === x.date ? 'selected' : ''}>${dmy(v)}</option>`; }).join('')}</select><select class="input" onchange="C.setDel(${i},'slot',this.value)">${DB.data.settings.slots.map((s) => `<option ${s === x.slot ? 'selected' : ''}>${s}</option>`).join('')}</select></div><div class="small muted mt">${skus.map((k) => { const q = C.alloc(k)[i]; return P(k).name + (q > 1 || q < C.alloc(k).reduce((a, b) => a + b, 0) ? ' ×' + q : ''); }).join(', ') || 'Chưa có sản phẩm'}</div></div>`; }).join('')}
+          ${dl.k > 1 ? `<p class="small muted mt">${dl.split ? 'Bạn đã tự chia sản phẩm cho từng đợt.' : 'Hàng tươi được xếp vào đợt gần ngày nấu nhất.'} Mỗi đợt sau tính phí giao lạnh ${fmt(DB.data.settings.chillFee)}.</p>
+          <div class="row gap mt"><button class="btn sm ${dl.edit ? '' : 'ghost'}" onclick="C.toggleSplit()">${dl.edit ? 'Xong' : '✏️ Tự chia sản phẩm cho từng đợt'}</button>${dl.split ? `<button class="link" onclick="C.resetSplit()">Chia lại theo lịch nấu</button>` : ''}</div>
+          ${dl.edit ? `<p class="small muted mt">Bấm + ở một đợt để chuyển 1 món từ đợt khác sang, bấm − để trả về đợt khác. Tổng số lượng không đổi.</p>${keys.map((k) => { const a = C.alloc(k); return `<div class="split-row"><div class="row gap">${pimg(P(k), 'xs')}<span class="grow small strong">${esc(P(k).name)}</span><span class="small muted nowrap">Tổng ${a.reduce((x, q) => x + q, 0)}</span></div><div class="split-qty">${a.map((q, i) => `<div><span class="small muted">Đợt ${i + 1}</span><div class="qty"><button onclick="C.moveQty('${k}',${i},-1)" aria-label="Bớt ở đợt ${i + 1}" ${q ? '' : 'disabled'}>−</button><span>${q}</span><button onclick="C.moveQty('${k}',${i},1)" aria-label="Thêm ở đợt ${i + 1}" ${q === a.reduce((x, y) => x + y, 0) ? 'disabled' : ''}>+</button></div></div>`).join('')}</div></div>`; }).join('')}` : ''}` : ''}</div>
         <div class="card mt"><div class="row between"><span>Tạm tính</span><b>${fmt(d.subtotal)}</b></div><div class="row between small muted mt"><span>Phí giao hàng (${dl.k} đợt)</span><span>${d.ship ? fmt(d.ship) : 'Miễn phí'}</span></div>${d.subtotal < DB.data.settings.freeMin ? `<p class="small" style="color:var(--sun);margin:6px 0 0">Mua thêm ${fmt(DB.data.settings.freeMin - d.subtotal)} để miễn phí giao đợt đầu</p>` : ''}</div>
         <div class="sticky-foot"><button class="btn" onclick="C.checkout()">Thanh toán · ${fmt(d.subtotal + d.ship)}</button></div>`;
     },
@@ -1280,7 +1303,7 @@ const screens = {
       const o = DB.order(id); if (!o) return '<p>Không tìm thấy đơn</p>';
       const s = DB.orderStatus(o); const steps = ['pending', 'packing', 'shipping', 'delivered'];
       return `<div class="card"><div class="row between"><b>Trạng thái</b><span class="status ${s}">${ORDER_STATUS[s]}</span></div><div class="small muted">Đặt lúc ${hm(o.created)}</div></div>
-        ${o.deliveries.map((d) => `<div class="card"><div class="row between"><b>🚚 Đợt ${d.no} · ${dmy(d.date)}</b><span class="small muted">${d.slot}</span></div>${d.cancelled ? '<span class="status cancelled">Đã hủy đợt này</span>' : `<div class="steps">${steps.map((x, i) => `<div class="st ${i <= steps.indexOf(d.status) ? 'done' : ''}"><i>${i <= steps.indexOf(d.status) ? '✓' : ''}</i>${ORDER_STATUS[x]}</div>`).join('')}</div>${d.status === 'shipping' ? `<button class="btn sm mt" onclick="App.go('track/${o.id}/${d.no}')">📍 Theo dõi GPS</button>` : ''}`}${d.skus ? `<div class="small muted mt">${d.skus.map((k) => P(k).name).join(', ')}</div>` : ''}</div>`).join('')}
+        ${o.deliveries.map((d) => `<div class="card"><div class="row between"><b>🚚 Đợt ${d.no} · ${dmy(d.date)}</b><span class="small muted">${d.slot}</span></div>${d.cancelled ? '<span class="status cancelled">Đã hủy đợt này</span>' : `<div class="steps">${steps.map((x, i) => `<div class="st ${i <= steps.indexOf(d.status) ? 'done' : ''}"><i>${i <= steps.indexOf(d.status) ? '✓' : ''}</i>${ORDER_STATUS[x]}</div>`).join('')}</div>${d.status === 'shipping' ? `<button class="btn sm mt" onclick="App.go('track/${o.id}/${d.no}')">📍 Theo dõi GPS</button>` : ''}`}${d.skus ? `<div class="small muted mt">${d.skus.map((k) => P(k).name + (d.qty?.[k] ? ' ×' + d.qty[k] : '')).join(', ')}</div>` : ''}</div>`).join('')}
         <div class="card"><b>Sản phẩm</b>${o.items.map((i) => `<div class="li">${pimg(P(i.sku), 'xs')}<span class="grow small">${esc(P(i.sku).name)} × ${i.qty}</span><b class="small">${fmt(i.qty * i.price)}</b></div>`).join('')}</div>
         ${o.recipes.length ? `<div class="card"><b>👩‍🍳 Món nấu từ đơn này</b>${o.recipes.map((rid) => { const r = DB.recipe(rid); return `<div class="li tap" onclick="App.go('recipe/${rid}')">${rimg(r, 'xs')}<span class="grow small">${esc(r.name)}</span><span class="link">Xem cách nấu ›</span></div>`; }).join('')}</div>` : ''}
         <div class="card small"><div class="row between"><span>Thanh toán</span><span class="row gap">${payLogo(o.pay.method)} <span class="status ${o.pay.status}">${PAY_STATUS[o.pay.status]}</span></span></div><div class="row between mt"><span>Tổng tiền</span><b>${fmt(o.total)}</b></div>${o.vat ? `<div class="row between mt"><span>Hóa đơn VAT</span><span>${o.vat.sent ? 'Đã gửi ' + esc(o.vat.email) : 'Đang xử lý'}</span></div>` : ''}<div class="mt muted">📍 ${esc(o.address)}</div></div>
