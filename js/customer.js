@@ -370,10 +370,19 @@ const AI = {
         best.ing.forEach((i) => (used[i.sku] = (used[i.sku] || 0) + 1));
       }
     }
-    const plan = { days: o.days, people: o.people, start: addDays(todayIso(), 1), items, seed, opts: o, skip: [] };
+    const plan = { days: o.days, people: o.people, start: addDays(todayIso(), 1), items, seed, opts: o, skip: [], pf: this.pfSig() };
     if (o.budget) this.fitBudget(plan, recs, o.budget * o.days / 7);
     plan.notes = this.explain(plan, o, recs.length);
     return plan;
+  },
+  // Dấu vân tay hồ sơ gia đình lúc tạo thực đơn: hồ sơ đổi thì thực đơn phải theo.
+  pfSig() { const p = S().profile; return JSON.stringify([p.people, p.members.map((m) => m.age), p.diet, p.allergies, p.budget]); },
+  // Hồ sơ đã đổi sau khi tạo thực đơn: lấy lại số người, chế độ ăn, dị ứng, ngân sách, nhóm tuổi từ hồ sơ; giữ số ngày, món cần tránh khác và seed.
+  syncPlan() {
+    const pl = S().plan; if (!pl || pl.pf === this.pfSig()) return;
+    const b = this.parse('');
+    const o = { ...pl.opts, people: b.people, diet: b.diet, budget: b.budget, avoidA: b.avoidA, groups: [...new Set([...b.groups, ...pl.opts.groups.filter((g) => g !== 'baby' && g !== 'elder')])], understood: [] };
+    S().plan = { ...this.plan(o, pl.seed), skip: pl.skip || [] }; App.save();
   },
   cost(plan) { return this.cart(plan).filter((x) => !x.skipped).reduce((s, x) => s + x.cost, 0); },
   // Tiền mua thật tính theo gói nguyên (mật ong, dầu ô liu... dùng ít nhưng phải mua cả chai), nên sau khi xếp món
@@ -941,7 +950,7 @@ const screens = {
       const c = me(); const d = DB.data; const pf = S().profile;
       const bought = [...new Set(d.orders.filter((o) => o.customer === S().user).flatMap((o) => o.items.map((i) => i.sku)))].slice(0, 8);
       const forFamily = d.recipes.filter((r) => r.diets.includes(pf.diet) && AI.allowed(r, { avoidA: pf.allergies, avoidP: [], diet: pf.diet })).slice(0, 6);
-      const plan = S().plan;
+      AI.syncPlan(); const plan = S().plan;
       return `<div class="row between" style="padding-top:8px"><div><div class="small muted">Xin chào${c ? '' : ', khách'}</div><b style="font-size:19px">${c ? esc(c.name.split(' ').pop()) + ' 👋' : 'Organica 🌱'}</b></div><div class="row gap"><button class="ic" onclick="App.go('notifications')" aria-label="Thông báo">${icon('bell')}</button></div></div>
       <div class="search mt" onclick="App.go('search')">${icon('search')}<input placeholder="Tìm trong 1.000+ sản phẩm hữu cơ" readonly><button class="ic" onclick="event.stopPropagation();C.voice()" aria-label="Tìm bằng giọng nói">🎙️</button><button class="ic" onclick="event.stopPropagation();C.scan()" aria-label="Quét mã">▥</button></div>
       <div class="banners mt">${d.banners.filter((b) => b.active).map((b) => `<div class="banner${b.img ? ' pic' : ''}" style="background:${b.color}" onclick="App.go('${b.skus ? 'banner/' + b.id : 'search'}')">${b.img ? `<img src="${esc(b.img)}" alt="${esc(b.title)}">` : `<div class="grow"><h3>${esc(b.title)}</h3><p>${esc(b.sub)}</p></div><span class="big">${b.emoji}</span>`}</div>`).join('')}</div>
@@ -995,7 +1004,7 @@ const screens = {
     title: 'Thực đơn tuần', tab: 'menu', desc: 'c4',
     actions: () => `<button class="ic" onclick="App.go('fridge')" aria-label="Tủ lạnh của tôi">🧊</button><button class="ic" onclick="App.go('ai')" aria-label="Trợ lý AI">🤖</button>`,
     render: () => {
-      const pl = S().plan;
+      AI.syncPlan(); const pl = S().plan;
       if (!pl) return `<div class="center mt2"><div style="font-size:64px">📅</div><h3 class="mt">Chưa có thực đơn tuần</h3><p class="muted">Để AI lên thực đơn 3–7 ngày cho cả nhà, dựa trên hồ sơ gia đình và đồ có sẵn.</p></div><div class="col mt2"><button class="btn" onclick="App.go('ai')">🤖 Trò chuyện với Trợ lý AI</button><button class="btn soft" onclick="C.quickPlan()">⚡ Tạo nhanh theo hồ sơ gia đình</button><button class="btn ghost" onclick="App.go('fridge')">🧊 Nấu từ nguyên liệu có sẵn</button></div>`;
       const rows = AI.cart(pl); const cost = rows.filter((x) => !x.skipped).reduce((s, x) => s + x.cost, 0);
       return `<div class="card"><div class="row between"><div><b>${pl.days} ngày · ${pl.people} người</b><div class="small muted">Từ ${dmy(pl.start)} · ${pl.items.length} bữa</div></div><div style="text-align:right"><div class="small muted">Ước tính</div><b class="price">${fmt(cost)}</b></div></div>
@@ -1009,7 +1018,7 @@ const screens = {
   plantocart: {
     title: 'Plan-to-Cart', back: true, tab: 'menu', desc: 'plan2cart',
     render: () => {
-      const pl = S().plan; if (!pl) return '<p>Chưa có thực đơn.</p>';
+      AI.syncPlan(); const pl = S().plan; if (!pl) return '<p>Chưa có thực đơn.</p>';
       const rows = AI.cart(pl); const buy = rows.filter((x) => !x.skipped);
       const row = (x) => { const p = P(x.sku); return `<div class="li">${pimg(p, 'sm')}<div class="grow"><div class="t">${esc(p.name)} <span class="cert">${esc(p.label)}</span></div><div class="s">Cần ${qtyLabel(x.need, P(x.from || x.sku).unit)} cho ${x.dishes} món → <b>${x.packs} × ${p.pack}${p.unit === 'g' || p.unit === 'ml' ? p.unit : ' ' + p.unit}</b></div>${x.from ? `<div class="s" style="color:var(--sun)">${esc(P(x.from).name)} hết hàng → thay bằng sản phẩm tương đương</div>` : ''}<div class="s">${esc(p.origin)} · còn ${p.stock}</div></div>${x.skipped === 'pantry' ? '<span class="tag">Có sẵn</span>' : `<div style="text-align:right"><div class="strong small">${x.skipped ? '' : fmt(x.cost)}</div><button class="btn xs ${x.skipped ? 'soft' : 'ghost'}" onclick="C.toggleSkip('${x.from || x.sku}')">${x.skipped ? 'Mua lại' : 'Đã có'}</button></div>`}</div>`; };
       return `<div class="note-box">AI đã cộng dồn nguyên liệu của <b>${pl.items.length} bữa</b> cho <b>${pl.people} người</b> và quy đổi ra số gói thật. Bấm "Đã có" để bỏ món bạn có sẵn ở nhà.</div>
@@ -1038,7 +1047,7 @@ const screens = {
   today: {
     title: 'Hôm nay nấu gì', back: true, tab: 'menu', desc: 'cook',
     render: (dStr) => {
-      const pl = S().plan;
+      AI.syncPlan(); const pl = S().plan;
       if (!pl) return `<p class="muted">Bạn chưa có thực đơn. <a class="link" onclick="App.go('ai')">Tạo với AI</a></p>`;
       const d = dStr !== undefined ? +dStr : Math.max(0, Math.min(pl.days - 1, Math.round((new Date(todayIso() + 'T00:00:00Z') - new Date(pl.start + 'T00:00:00Z')) / 864e5)));
       return `<div class="chips">${[...Array(pl.days).keys()].map((i) => `<button class="chip ${i === d ? 'on' : ''}" onclick="App.go('today/${i}')">${dmy(addDays(pl.start, i))}</button>`).join('')}</div>
