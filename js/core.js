@@ -7,7 +7,7 @@ const localDate = (d = new Date()) => new Date(d - d.getTimezoneOffset() * 6e4).
 const dmy = (d) => new Date(String(d).length === 10 ? d + 'T12:00:00' : d).toLocaleDateString(LOCALE, { weekday: 'short', day: '2-digit', month: '2-digit' });
 const hm = (d) => new Date(d).toLocaleString(LOCALE, { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
 
-const CAT = { fresh: 'Thực phẩm tươi', dry: 'Đồ khô & gia vị hữu cơ', care: 'Mỹ phẩm & chăm sóc nhà cửa' };
+const CAT = { veg: 'Rau củ quả', meat: 'Thịt, hải sản & trứng', dry: 'Đồ khô & gia vị hữu cơ', care: 'Mỹ phẩm & chăm sóc nhà cửa' };
 const DIET = { home: 'Cơm nhà', eatclean: 'Eat Clean', weightloss: 'Giảm cân', veg: 'Ăn chay', health: 'Cải thiện sức khỏe' };
 const GROUP = { pregnant: 'Mẹ bầu', baby: 'Bé ăn dặm', elder: 'Người lớn tuổi', busy: 'Dân văn phòng bận rộn' };
 const MEAL = { B: 'Bữa sáng', L: 'Bữa trưa', D: 'Bữa tối' };
@@ -56,6 +56,12 @@ const DB = {
     try { d = JSON.parse(localStorage.getItem(this.KEY)); } catch (e) { /* dữ liệu hỏng thì dùng lại mặc định */ }
     // Bản 1 → 2 chỉ đổi banner trang chủ: giữ nguyên đơn hàng, giỏ hàng... đã lưu.
     if (d && d.version === 1) { d.banners = structuredClone(SEED.banners); d.version = 2; }
+    // Bản 4 → 5 tách "Thực phẩm tươi" thành danh mục Rau củ quả và Thịt, bỏ sản phẩm gộp RAU24: giữ nguyên dữ liệu đã lưu.
+    if (d && d.version === 4) {
+      d.products = d.products.filter((p) => p.sku !== 'RAU24' || d.orders.some((o) => o.items.some((i) => i.sku === 'RAU24')));
+      d.products.forEach((p) => { if (p.cat === 'fresh') p.cat = p.sku.startsWith('TH') ? 'meat' : 'veg'; });
+      d.version = 5;
+    }
     this.data = d && d.version === SEED.version ? d : structuredClone(SEED);
     // Đã bỏ phương thức Napas: đơn cũ lưu trong trình duyệt chuyển sang thẻ để không lỗi khi hiển thị.
     [...this.data.orders.map((o) => o.pay), ...(this.data.failedTx || [])].forEach((x) => { if (x.method === 'napas') x.method = 'card'; });
@@ -104,6 +110,8 @@ const App = {
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(cfg.key) || '{}'); } catch (e) { /* bỏ qua */ }
     this.state = Object.assign(structuredClone(cfg.defaults), saved);
+    DB.load();
+    if (this.state.cart) Object.keys(this.state.cart).forEach((sku) => { if (!DB.product(sku)) delete this.state.cart[sku]; }); // sản phẩm đã bị xóa khỏi cửa hàng
     window.addEventListener('hashchange', () => { this.close(); this.render(); });
     window.addEventListener('storage', (e) => { if (e.key === DB.KEY && !document.activeElement?.matches('input, textarea')) this.render(true); }); // đang gõ thì không vẽ lại kẻo mất chữ
     $('#desc-fab').onclick = () => document.body.classList.toggle('show-desc');
