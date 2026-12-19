@@ -252,6 +252,7 @@ h1, h2, h3, h4 { margin: 0; line-height: 1.25; }
 .logo-box .paylogo-row { flex-wrap: wrap; justify-content: center; max-width: 64px; }
 .logo-box .paylogo-row .paylogo { height: 16px; max-width: 26px; }
 .paylist label > .grow, .pay-line > .grow, .li > .grow { min-width: 0; overflow-wrap: break-word; }
+.tx-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .pay-line { align-items: center; justify-content: center; flex-wrap: wrap; }
 .pay-screen { min-height: 100%; display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 18px; gap: 8px; }
 .pay-amount { font-size: 30px; font-weight: 800; letter-spacing: -.02em; }
