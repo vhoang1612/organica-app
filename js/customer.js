@@ -925,6 +925,7 @@ const DESC = {
   c1: { group: 'Nhóm 1 · Bảng 6', title: 'Đăng ký và đăng nhập', summary: 'Khách tạo tài khoản bằng số điện thoại, xác thực OTP và đăng nhập nhanh bằng mạng xã hội hoặc sinh trắc học. Quyền sử dụng khác nhau theo loại tài khoản.', reqs: ['Đăng ký với họ tên, số điện thoại và mật khẩu nhập hai lần', 'Xác thực số điện thoại bằng mã OTP qua SMS; quên mật khẩu cũng qua OTP', 'Đăng nhập bằng Google, Facebook, Face ID / Touch ID', 'Khách vãng lai: xem sản phẩm, công thức, blog nhưng không mua hay lưu thực đơn', 'Thành viên: mua hàng, tạo thực đơn, tích điểm, dùng voucher. Thành viên VIP: ưu đãi riêng'], tryit: ['Bấm "Tạo tài khoản", nhập thông tin, mã OTP là 123456', 'Hoặc thử "Xem với tư cách khách" rồi bấm thêm vào giỏ để thấy giới hạn quyền', 'Đăng nhập nhanh bằng Face ID để vào tài khoản mẫu'] },
   c2: { group: 'Nhóm 2 · Bảng 6', title: 'Hồ sơ gia đình và cá nhân hóa', summary: 'Thông tin hộ gia đình là đầu vào cho AI gợi ý thực đơn và sản phẩm.', reqs: ['Số người trong nhà và tuổi từng thành viên', 'Chế độ ăn: cơm nhà, Eat Clean, giảm cân, ăn chay, cải thiện sức khỏe', 'Dị ứng và nguyên liệu cần tránh', 'Ngân sách thực phẩm ước tính mỗi tuần', 'Cập nhật hồ sơ bất cứ lúc nào'], tryit: ['Thêm một thành viên 2 tuổi: AI sẽ ưu tiên món cho bé', 'Chọn dị ứng "tôm" rồi tạo thực đơn: món có tôm bị loại'] },
   c3: { group: 'Nhóm 3 · Bảng 6', title: 'Trang chủ', summary: 'Điểm bắt đầu: khuyến mãi, hàng theo mùa, hàng mới nhập và lối tắt lên thực đơn tuần.', reqs: ['Banner khuyến mãi, rau củ theo mùa, hàng mới nhập khẩu', 'Lối tắt "Lên thực đơn tuần này" (Smart Meal Planner)', 'Danh mục hơn 1.000 SKU: rau củ quả, thịt, hải sản và trứng, đồ khô và gia vị hữu cơ, mỹ phẩm và chăm sóc nhà cửa', 'Gợi ý mua lại sản phẩm đã mua và món hợp với hồ sơ gia đình'], tryit: ['Bấm thẻ "Lên thực đơn tuần này" để mở Trợ lý AI', 'Vuốt banner, bấm danh mục để xem sản phẩm'] },
+  blog: { flow: 'c3', group: 'Nhóm 3 · Bảng 6', title: 'Blog Organica', summary: 'Khách đọc blog của website organica.vn ngay trong app.', reqs: ['Mở từ trang chủ hoặc mục Tài khoản, khách vãng lai cũng xem được', 'Lấy 50 bài mới nhất trực tiếp từ organica.vn nên bài mới tự xuất hiện', 'Nút ↗ mở trang blog gốc bằng trình duyệt'], tryit: ['Bấm một bài viết để đọc ngay trong khung điện thoại', 'Bấm ‹ để quay lại'] },
   c4: { group: 'Nhóm 4 · Bảng 6', title: 'Thực đơn tuần thông minh', summary: 'AI tạo thực đơn 3 đến 7 ngày, 3 bữa mỗi ngày theo hồ sơ gia đình, ưu tiên món dùng chung nguyên liệu và đồ có sẵn trong tủ.', reqs: ['Thực đơn 3–7 ngày, sáng, trưa, tối, dựa trên hồ sơ gia đình', 'Zero-Waste: ưu tiên các món dùng chung nguyên liệu trong tuần', 'Đổi món sang món có dinh dưỡng tương đương; bỏ nguyên liệu đã có ở nhà', 'Hết hàng thì gợi ý sản phẩm thay thế có dinh dưỡng tương tự', 'Plan-to-Cart: khớp nguyên liệu với SKU Organica, tính số lượng, cho vào giỏ bằng một nút', 'Bấm vào món để xem công thức và cách nấu'], tryit: ['Đổi số ngày (3–7) để AI tạo lại', 'Bấm 🔄 bên cạnh một món để đổi món', 'Bấm "Plan-to-Cart" để xem số gói cần mua'] },
   ai: { flow: 'c4', group: 'Nhóm 4 · Bảng 6', title: 'Trợ lý AI gợi ý thực đơn', summary: 'Khách mô tả nhu cầu bằng lời, AI đọc hồ sơ gia đình, tủ lạnh và kho món để tạo thực đơn đa dạng, kèm giải thích vì sao chọn.', reqs: ['Hiểu yêu cầu tự nhiên: số người, số ngày, chế độ ăn, đối tượng (bé, người lớn tuổi, mẹ bầu), món cần tránh, ngân sách', 'Nhận diện nguyên liệu có sẵn trong câu ("tủ lạnh còn trứng, cà chua") và ưu tiên dùng', 'Tránh lặp món, xoay vòng loại đạm và cách chế biến; nút "Gợi ý khác" ra phương án mới', 'Giải thích: Zero-Waste, đồ có sẵn, phù hợp đối tượng, chi phí so với ngân sách', 'Hơn 500 câu tư vấn dinh dưỡng cho trẻ em, người lớn tuổi, mẹ bầu, người ăn kiêng, ăn chay và người có bệnh mạn tính, kèm món gợi ý phù hợp', 'Món gợi ý và thực đơn nằm trong ngân sách tuần ở Hồ sơ gia đình; hiểu câu phủ định ("không ăn cá") và nhớ câu trước', 'Mô phỏng: bộ chấm điểm chạy ngay trên trình duyệt, không cần máy chủ'], tryit: ['Bấm một gợi ý nhanh bên dưới khung chat', 'Gõ: "Con 2 tuổi, không ăn hải sản, 5 ngày"', 'Gõ: "Tủ lạnh còn trứng, cà chua, thịt heo, nấu gì?"', 'Gõ: "Bà bầu ăn cá hồi được không?"', 'Gõ: "Tối nay ăn gì?" rồi "không ăn cá"'] },
   fridge: { flow: 'c4', group: 'Nhóm 4 · Bảng 6', title: 'Nấu từ nguyên liệu có sẵn', summary: 'Khách đánh dấu những gì đang có trong tủ lạnh, AI gợi ý món làm được ngay hoặc chỉ thiếu 1–2 nguyên liệu. Nguyên liệu có sẵn được trừ khỏi giỏ khi Plan-to-Cart.', reqs: ['Chọn nhanh hoặc gõ tên nguyên liệu đang có', 'Gợi ý món dùng được nhiều nhất đồ có sẵn', 'Hiện nguyên liệu còn thiếu và thêm vào giỏ bằng một nút', 'Thực đơn tuần ưu tiên dùng đồ có sẵn trong những ngày đầu'], tryit: ['Chọn thêm "Bí đỏ", "Nấm đùi gà"', 'Bấm "AI gợi ý món"'] },
@@ -945,6 +946,48 @@ const FLOW = [
   ['c5', 'recipes', 'Công thức & cách nấu'], ['c6', 'search', 'Tìm kiếm & sản phẩm'], ['c7', 'cart', 'Giỏ hàng & chia đợt giao'], ['c8', 'checkout', 'Thanh toán'],
   ['c9', 'orders', 'Đơn hàng & GPS'], ['c10', 'loyalty', 'Thành viên & khuyến mãi'], ['c11', 'notifications', 'Thông báo'], ['c12', 'account', 'Tài khoản & hỗ trợ'],
 ].map(([key, route, name], i) => ({ key, route, name, no: i + 1 }));
+
+// ===== Blog organica.vn =====
+// organica.vn không cho nhúng cả trang (CSP frame-ancestors 'self') nhưng cho đọc nguồn Atom từ web khác, nên app tự dựng danh sách và trang đọc.
+const Blog = {
+  URL: 'https://organica.vn/blogs/news',
+  posts: null, // 50 bài mới nhất, tải một lần mỗi lần mở app
+  failed: false,
+  busy: false,
+  link: (slug) => `<a class="ic" href="${Blog.URL}${slug ? '/' + esc(encodeURIComponent(slug)) : ''}" target="_blank" rel="noopener" aria-label="Mở bằng trình duyệt" title="Mở bằng trình duyệt">↗</a>`,
+  status() {
+    if (this.posts) return '';
+    return this.failed
+      ? `<div class="lock-note"><b>📡</b><p>Không tải được blog. Kiểm tra mạng rồi thử lại.</p><button class="btn" onclick="Blog.failed=false;App.refresh()">Thử lại</button></div>`
+      : '<div class="lock-note" role="status"><b>📰</b><p>Đang tải blog...</p></div>';
+  },
+  async load() {
+    if (this.posts || this.failed || this.busy) return;
+    this.busy = true;
+    try {
+      const res = await fetch(this.URL + '.atom', { signal: AbortSignal.timeout(20000) });
+      if (!res.ok) throw new Error(res.status);
+      this.posts = this.parse(await res.text());
+    } catch (e) { this.failed = true; }
+    this.busy = false;
+    if (['blog', 'post'].includes(App.current.name)) App.refresh();
+  },
+  parse(xml) {
+    const posts = [...new DOMParser().parseFromString(xml.trim(), 'text/xml').querySelectorAll('entry')].map((e) => {
+      const text = (tag) => e.querySelector(tag)?.textContent || '';
+      const img = e.querySelector('link[type^="image"]')?.getAttribute('href') || '';
+      return { slug: text('id').match(/[\w-]+$/)?.[0], title: text('title'), date: new Date(text('updated')).toLocaleDateString('vi-VN'), img: img.startsWith('https://') ? img : '', html: text('content') };
+    }).filter((p) => p.slug && p.title);
+    if (!posts.length) throw new Error('Nguồn blog trống');
+    return posts;
+  },
+  // Nội dung lấy từ ngoài nên chạy trong iframe sandbox không có script; link mở ở tab mới.
+  page: (p) => `<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width"><base href="https://organica.vn/" target="_blank"><style>
+    body{margin:0;padding:4px 16px 28px;font:15px/1.6 'Be Vietnam Pro',system-ui,sans-serif;color:#1f2a20;overflow-wrap:break-word}
+    *{max-width:100%!important;box-sizing:border-box}h1.t{font-size:21px;line-height:1.35;margin:8px 0 4px}h1,h2,h3{line-height:1.35}h2{font-size:18px}h3{font-size:16px}
+    .d{color:#667066;font-size:12px;margin-bottom:12px}img{height:auto!important;border-radius:12px}table{display:block;overflow-x:auto;border-collapse:collapse}td{border:1px solid #ddd;padding:6px}a{color:#2c7a3f}</style></head>
+    <body><h1 class="t">${esc(p.title)}</h1><div class="d">${p.date}</div>${p.html}</body></html>`,
+};
 
 // ===== Các màn hình =====
 const memberOnly = (what) => `<div class="lock-note"><b>🔒</b><p>Đăng nhập để ${what}.</p><button class="btn" onclick="App.go('login')">Đăng nhập</button></div>`;
@@ -1028,6 +1071,7 @@ const screens = {
       <div class="banners mt">${d.banners.filter((b) => b.active).map((b) => `<div class="banner${b.img ? ' pic' : ''}" style="background:${b.color}" onclick="App.go('${b.skus ? 'banner/' + b.id : 'search'}')">${b.img ? `<img src="${esc(b.img)}" alt="${esc(b.title)}">` : `<div class="grow"><h3>${esc(b.title)}</h3><p>${esc(b.sub)}</p></div><span class="big">${b.emoji}</span>`}</div>`).join('')}</div>
       <div class="cta mt" onclick="App.go('ai')"><span style="font-size:32px">🤖</span><div><b>Lên thực đơn tuần này</b><span>AI gợi ý theo hồ sơ gia đình và đồ có sẵn trong tủ</span></div><span class="go">→</span></div>
       ${plan ? `<div class="card tap mt row gap" onclick="App.go('today')"><span style="font-size:26px">👩‍🍳</span><div class="grow"><b>Hôm nay nấu gì?</b><div class="small muted">${plan.items.filter((i) => i.day === 0).map((i) => DB.recipe(i.rid).name).join(' · ')}</div></div><span class="chev">›</span></div>` : ''}
+      <div class="card tap mt row gap" role="button" tabindex="0" onclick="App.go('blog')" onkeydown="if(event.key==='Enter')App.go('blog')"><span style="font-size:26px">📰</span><div class="grow"><b>Blog Organica</b><div class="small muted">Tin tức và câu chuyện sống hữu cơ từ organica.vn</div></div><span class="chev">›</span></div>
       <div class="sec-title"><h3>Danh mục</h3></div>
       <div class="cats hscroll">${Object.entries(CAT).map(([k, v]) => `<button onclick="App.go('category/${k}')"><span>${{ veg: '🥬', meat: '🥩', dry: '🌾', care: '🧴' }[k]}<img src="assets/categories/${k}.jpg" alt="" onerror="this.remove()"></span>${v}</button>`).join('')}</div>
       <div class="sec-title"><h3>⚡ Flash Sale hàng tươi</h3><span class="small">Kết thúc sau <b class="countdown" data-end="${new Date().setHours(22, 0, 0, 0)}">--:--</b></span></div>
@@ -1365,6 +1409,22 @@ const screens = {
         <div class="sec-title"><h3>Cài đặt thông báo</h3></div><div class="card">${Object.entries(names).map(([k, l]) => `<div class="li"><span class="grow small">${l}</span><label class="switch"><input type="checkbox" ${prefs[k] !== false ? 'checked' : ''} onchange="S().notifPrefs['${k}']=this.checked;App.save();App.refresh()"><span></span></label></div>`).join('')}</div>`;
     },
   },
+  blog: {
+    title: 'Blog Organica', back: true, tab: 'home', desc: 'blog',
+    actions: () => Blog.link(),
+    render: () => Blog.status() || `${Blog.posts.map((p) => `<a class="card row gap post" href="#post/${p.slug}">${p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<div class="grow"><b>${esc(p.title)}</b><div class="small muted">${p.date}</div></div></a>`).join('')}
+      <a class="btn ghost mt" href="${Blog.URL}" target="_blank" rel="noopener">Xem thêm trên organica.vn ↗</a>`,
+    after: () => Blog.load(),
+  },
+  post: {
+    title: 'Blog Organica', back: true, tab: 'home', desc: 'blog', cls: 'flush',
+    actions: (slug) => Blog.link(slug),
+    render: (slug) => {
+      const p = Blog.posts?.find((x) => x.slug === slug);
+      return Blog.status() || (p ? `<iframe class="web" title="${esc(p.title)}" sandbox="allow-popups allow-popups-to-escape-sandbox" srcdoc="${esc(Blog.page(p))}"></iframe>` : `<div class="lock-note"><b>📰</b><p>Không tìm thấy bài viết này.</p><button class="btn" onclick="App.go('blog')">Blog Organica</button></div>`);
+    },
+    after: () => Blog.load(),
+  },
   account: {
     title: 'Tài khoản', tab: 'account', desc: 'c12',
     render: () => {
@@ -1372,7 +1432,7 @@ const screens = {
       const item = (e, t, r, s = '') => `<div class="li tap" onclick="${r.includes('(') ? r : `App.go('${r}')`}"><span class="emo">${e}</span><div class="grow"><div class="t">${t}</div>${s ? `<div class="s">${s}</div>` : ''}</div><span class="chev">›</span></div>`;
       return `${c ? `<div class="card row gap"><span class="logo-mark" style="width:52px;height:52px;border-radius:50%">${esc(c.name.split(' ').pop()[0])}</span><div class="grow"><b style="font-size:16px">${esc(c.name)}</b><div class="small muted">${esc(c.phone)}</div><span class="tag gold">${DB.tier(c.lifetime).name} · ${c.points} điểm</span></div></div>` : `<div class="card"><b>Bạn đang xem với tư cách khách</b><p class="small muted">Đăng nhập để mua hàng, lưu thực đơn và tích điểm.</p><button class="btn" onclick="App.go('login')">Đăng nhập / Đăng ký</button></div>`}
         <div class="card mt menu-list">${item('👨‍👩‍👧', 'Hồ sơ gia đình', 'onboarding', `${S().profile.people} người · ${DIET[S().profile.diet]}`)}${item('🧊', 'Tủ lạnh của tôi', 'fridge', S().pantry.length + ' nguyên liệu')}${item('📦', 'Đơn hàng', 'orders')}${item('💎', 'Thành viên & voucher', 'loyalty')}${item('🔔', 'Thông báo', 'notifications')}</div>
-        <div class="card menu-list">${item('📍', 'Địa chỉ giao hàng', 'addresses', S().addresses.length + ' địa chỉ')}${item('❤️', 'Yêu thích', 'favorites')}${item('🏬', 'Cửa hàng Organica', 'stores')}${item('💬', 'Hỗ trợ & chatbot', 'support')}${item('⚙️', 'Cài đặt', 'settings')}</div>
+        <div class="card menu-list">${item('📍', 'Địa chỉ giao hàng', 'addresses', S().addresses.length + ' địa chỉ')}${item('❤️', 'Yêu thích', 'favorites')}${item('📰', 'Blog Organica', 'blog')}${item('🏬', 'Cửa hàng Organica', 'stores')}${item('💬', 'Hỗ trợ & chatbot', 'support')}${item('⚙️', 'Cài đặt', 'settings')}</div>
         ${c || S().guest ? `<button class="btn ghost mt" onclick="C.logout()">Đăng xuất</button>` : ''}`;
     },
   },
