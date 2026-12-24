@@ -17,7 +17,7 @@ python -m http.server 8000
 
 rồi mở `http://localhost:3000` (hoặc `http://localhost:8000`).
 
-Các file JS/CSS được gắn `?v=9` trong 3 file HTML để trình duyệt không dùng bản cũ đã lưu. Khi sửa JS hoặc CSS, tăng số này (ví dụ `?v=10`) ở cả 3 file HTML.
+Các file JS/CSS được gắn `?v=10` trong 3 file HTML để trình duyệt không dùng bản cũ đã lưu. Khi sửa JS hoặc CSS, tăng số này (ví dụ `?v=11`) ở cả 3 file HTML.
 
 ## Tài khoản thử
 
@@ -67,7 +67,7 @@ Trợ lý thực đơn và chatbot Hỗ trợ dùng chung một bộ hiểu câu
 
 ## Blog
 
-Nút **Blog Organica** (trang chủ và Tài khoản của khách) lấy 50 bài mới nhất trực tiếp từ `https://organica.vn/blogs/news.atom` nên cần có mạng. Website chặn nhúng cả trang, vì vậy app tự hiện danh sách và trang đọc bài.
+Nút **Organica News** (trang chủ và Tài khoản của khách) lấy 50 bài mới nhất trực tiếp từ `https://organica.vn/blogs/news.atom` nên cần có mạng. Website chặn nhúng cả trang, vì vậy app tự hiện danh sách và trang đọc bài.
 
 ## Kiểm tra dữ liệu
 
