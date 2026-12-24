@@ -17,7 +17,7 @@ python -m http.server 8000
 
 rồi mở `http://localhost:3000` (hoặc `http://localhost:8000`).
 
-Các file JS/CSS được gắn `?v=8` trong 3 file HTML để trình duyệt không dùng bản cũ đã lưu. Khi sửa JS hoặc CSS, tăng số này (ví dụ `?v=9`) ở cả 3 file HTML.
+Các file JS/CSS được gắn `?v=9` trong 3 file HTML để trình duyệt không dùng bản cũ đã lưu. Khi sửa JS hoặc CSS, tăng số này (ví dụ `?v=10`) ở cả 3 file HTML.
 
 ## Tài khoản thử
 
@@ -64,6 +64,10 @@ Trợ lý thực đơn và chatbot Hỗ trợ dùng chung một bộ hiểu câu
 - Kho câu trả lời `js/kb.js`: hơn 500 câu cho trẻ em, người lớn tuổi, mẹ bầu, ăn kiêng, ăn chay, bệnh mạn tính, người bận rộn, mua hàng. Mỗi dòng có dạng `nhóm|câu hỏi mẫu|câu trả lời|bộ lọc món`; thêm câu mới chỉ cần thêm một dòng.
 - Món gợi ý và thực đơn tuần nằm trong **ngân sách mỗi tuần** ở Hồ sơ gia đình (chia cho 21 bữa và số người); thực đơn được đổi bớt món đắt nếu tiền mua theo gói vượt ngân sách.
 - Câu trả lời trong kho viết bằng tiếng Việt; khi chọn English, phần khung câu trả lời được dịch, nội dung tư vấn giữ tiếng Việt.
+
+## Blog
+
+Nút **Blog Organica** (trang chủ và Tài khoản của khách) lấy 50 bài mới nhất trực tiếp từ `https://organica.vn/blogs/news.atom` nên cần có mạng. Website chặn nhúng cả trang, vì vậy app tự hiện danh sách và trang đọc bài.
 
 ## Kiểm tra dữ liệu
 
