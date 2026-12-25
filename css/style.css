@@ -73,6 +73,10 @@ h1, h2, h3, h4 { margin: 0; line-height: 1.25; }
 .body { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 4px 16px 24px; scrollbar-width: none; }
 .body::-webkit-scrollbar { display: none; }
 .body.flush { padding: 0; }
+.blogs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.blogs .card + .card { margin-top: 0; }
+.blogs .card { border: 0; font-weight: 700; font-size: 14px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.blogs span { font-size: 26px; }
 a.ic { text-decoration: none; color: inherit; }
 .post { text-decoration: none; color: inherit; }
 .post img { width: 92px; height: 72px; object-fit: cover; border-radius: 10px; flex: none; }
