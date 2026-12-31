@@ -354,7 +354,7 @@ const sscreens = {
   },
   denied: {
     title: 'Không có quyền', back: true, desc: 's1',
-    render: () => `<div class="lock-note"><b>🔒</b><p>Vai trò <b>${role().name}</b> không được truy cập chức năng này.</p><p class="small">Liên hệ Super Admin nếu cần cấp thêm quyền.</p><button class="btn" onclick="App.go('home')">Về trang chủ</button></div>`,
+    render: () => `<div class="lock-note"><span class="ico big">${icon('lock')}</span><p>Vai trò <b>${role().name}</b> không được truy cập chức năng này.</p><p class="small">Liên hệ Super Admin nếu cần cấp thêm quyền.</p><button class="btn" onclick="App.go('home')">Về trang chủ</button></div>`,
   },
   home: {
     title: 'Organica Staff', tab: 'home', desc: 's1',
@@ -615,15 +615,15 @@ const sscreens = {
     title: 'Tài khoản', tab: 'me', desc: 's1',
     render: () => `<div class="card row gap"><span class="logo-mark" style="width:50px;height:50px;border-radius:50%">${esc(T().user[0].toUpperCase())}</span><div class="grow"><b>${esc(T().user)}</b><div class="small muted">${role().name}</div><span class="tag">2FA ${T().otpVia === 'email' ? 'Email' : 'SMS'} đang bật</span></div></div>
       <div class="card"><b>Phân quyền theo vai trò</b><table class="tbl mt"><tr><th>Vai trò</th><th>Được truy cập</th></tr>${Object.entries(ROLES).map(([k, r]) => `<tr style="${k === T().role ? 'background:var(--pri-l)' : ''}"><td class="small strong">${r.name}</td><td class="small">${r.mods.length === 12 ? 'Toàn bộ' : r.mods.map((m) => MODS[m][1]).join(', ')}</td></tr>`).join('')}</table></div>
-      <div class="card menu-list"><div class="li"><span class="emo">🌐</span><span class="grow t">Ngôn ngữ</span>${I18N.switcher()}</div>${can('audit') ? `<div class="li tap" onclick="App.go('audit')"><span class="emo">🕵️</span><span class="grow t">Nhật ký chỉnh sửa</span><span class="chev">›</span></div>` : ''}<div class="li tap" onclick="T().pendingRole='${T().role}';A.logout()"><span class="emo">🔁</span><span class="grow t">Đổi vai trò (đăng nhập lại)</span><span class="chev">›</span></div></div>
+      <div class="card menu-list"><div class="li"><span class="ico sm">${icon('globe')}</span><span class="grow t">Ngôn ngữ</span>${I18N.switcher()}</div>${can('audit') ? `<div class="li tap" onclick="App.go('audit')"><span class="ico sm">${icon('list')}</span><span class="grow t">Nhật ký chỉnh sửa</span><span class="chev">›</span></div>` : ''}<div class="li tap" onclick="T().pendingRole='${T().role}';A.logout()"><span class="ico sm">${icon('refresh')}</span><span class="grow t">Đổi vai trò (đăng nhập lại)</span><span class="chev">›</span></div></div>
       ${can('settings') ? '' : dataCard()}
       <button class="btn ghost mt" onclick="A.logout()">Đăng xuất</button>`,
   },
 };
 
 function dataCard() {
-  return `<div class="card"><b>💾 Dữ liệu của app</b><p class="small muted">App không có máy chủ: chỉnh sửa được lưu trong trình duyệt này. Để mọi người thấy bản đã sửa, bấm "Xuất data.js", chép đè vào thư mục <b>js/</b> của app rồi đẩy lên GitHub.</p>
-    <div class="col"><button class="btn sm" onclick="A.exportData()">⬇ Xuất data.js</button><label class="btn sm ghost">⬆ Nhập data.js / JSON<input type="file" accept=".js,.json" hidden onchange="A.importData(this)"></label><button class="btn sm ghost" onclick="A.resetData()">↺ Khôi phục mặc định</button></div></div>`;
+  return `<div class="card"><b>${icon('data', 'i')} Dữ liệu của app</b><p class="small muted">App không có máy chủ: chỉnh sửa được lưu trong trình duyệt này. Để mọi người thấy bản đã sửa, bấm "Xuất data.js", chép đè vào thư mục <b>js/</b> của app rồi đẩy lên GitHub.</p>
+    <div class="col"><button class="btn sm" onclick="A.exportData()">${icon('down', 'i')} Xuất data.js</button><label class="btn sm ghost">${icon('up', 'i')} Nhập data.js / JSON<input type="file" accept=".js,.json" hidden onchange="A.importData(this)"></label><button class="btn sm ghost" onclick="A.resetData()">${icon('refresh', 'i')} Khôi phục mặc định</button></div></div>`;
 }
 
 App.init({
