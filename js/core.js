@@ -249,7 +249,7 @@ document.addEventListener('scroll', (e) => {
 }, true);
 window.addEventListener('resize', () => updateFades());
 
-const hanim = new Map();
+const hanim = new Map(), hwheel = new Map();
 const hsMax = (el) => el.scrollWidth - el.clientWidth;
 const hsClamp = (el, x) => Math.max(0, Math.min(hsMax(el), x));
 // Các điểm dừng của hàng có scroll-snap (banner căn giữa, thẻ sản phẩm căn trái).
@@ -265,8 +265,10 @@ const hsNearest = (snaps, x) => snaps.reduce((a, b) => (Math.abs(b - x) < Math.a
 function hsStop(el) {
   const a = hanim.get(el);
   if (a) { cancelAnimationFrame(a.raf); hanim.delete(el); }
+  el.classList.remove('hs-free');
+  clearTimeout(hwheel.get(el)?.t); hwheel.delete(el);
 }
-function hsAnimate(el, target) {
+function hsAnimate(el, target, free) {
   let a = hanim.get(el);
   if (!a) {
     a = { pos: el.scrollLeft, snaps: hsSnaps(el) };
@@ -276,7 +278,7 @@ function hsAnimate(el, target) {
       const d = a.target - a.pos;
       if (Math.abs(d) < 0.5) {
         el.scrollLeft = a.target; hanim.delete(el);
-        requestAnimationFrame(() => el.classList.remove('hs-free'));
+        requestAnimationFrame(() => { if (!hanim.has(el) && !hwheel.has(el)) el.classList.remove('hs-free'); });
         return;
       }
       a.pos += d * 0.18;
@@ -286,7 +288,7 @@ function hsAnimate(el, target) {
     a.raf = requestAnimationFrame(step);
   }
   a.target = hsClamp(el, target);
-  if (a.snaps) a.target = hsNearest(a.snaps, a.target);
+  if (a.snaps && !free) a.target = hsNearest(a.snaps, a.target);
   return a;
 }
 
@@ -297,11 +299,20 @@ document.addEventListener('wheel', (e) => {
   const dy = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? el.clientWidth : 1);
   if ((dy < 0 && from <= 0) || (dy > 0 && from >= hsMax(el) - 1)) return; // hết hàng thì để trang cuộn dọc tiếp
   e.preventDefault();
-  const snaps = a?.snaps || hsSnaps(el);
-  if (snaps) { // hàng có snap: mỗi nấc lăn sang đúng 1 ô
-    const next = dy > 0 ? snaps.find((s) => s > from + 1) : [...snaps].reverse().find((s) => s < from - 1);
-    hsAnimate(el, next ?? from);
-  } else hsAnimate(el, from + dy);
+  // Cuộn theo đúng lượng lăn (bàn rê cảm ứng gửi nhiều nấc nhỏ), chỉ căn vào ô khi đã ngừng lăn.
+  const { snaps } = hsAnimate(el, from + dy, true);
+  if (!snaps) return;
+  const w = hwheel.get(el) || { from };
+  hwheel.set(el, w);
+  clearTimeout(w.t);
+  w.t = setTimeout(() => {
+    hwheel.delete(el);
+    const t = hanim.get(el)?.target ?? el.scrollLeft, moved = t - w.from;
+    // lăn một chút thì về ô gần nhất, lăn rõ thì sang hẳn ô kế tiếp theo chiều lăn
+    const s = Math.abs(moved) < 30 ? hsNearest(snaps, t)
+      : moved > 0 ? snaps.find((x) => x >= t - 1) : [...snaps].reverse().find((x) => x <= t + 1);
+    hsAnimate(el, s ?? t, true);
+  }, 120);
 }, { passive: false });
 
 let hdrag = null;
