@@ -703,7 +703,6 @@ const C = {
     if (C.pay?.step === 'done') return;
     const d = C.draft(); const c = me(); const st = S();
     const id = C.pay.code; C.pay.step = 'done';
-    C.qrUntil = payStatus === 'paid' ? Date.now() + 5500 : 0; // COD không có mã QR; C.tick chạy mỗi giây nên mã tắt sau 5,5–6,5 giây
     const groups = st.delivery.list.map((x, i) => { const qty = {}; d.items.forEach((it) => { const q = C.alloc(it.sku)[i]; if (q) qty[it.sku] = q; }); return { no: i + 1, date: x.date, slot: x.slot, status: 'pending', cancelled: false, skus: Object.keys(qty), qty }; }).filter((g) => g.skus.length);
     const recipes = d.isMenu && st.plan ? [...new Set(st.plan.items.map((i) => i.rid))] : [];
     const order = {
@@ -723,12 +722,6 @@ const C = {
     App.save();
     App.go('result/' + id + '/ok');
   },
-
-  // Mã QR Organica minh họa trong thông báo thanh toán thành công, tự đóng khi hết giờ.
-  paidQr(o) {
-    App.modal(`<div class="pay-screen paid-qr"><h3>✓ Thanh toán thành công</h3><div class="qr-brand">${qrSvg(o.id + o.total)}<img src="assets/brand/logo.png" alt="Organica"></div><div class="pay-amount">${fmt(o.total)}</div><div class="small muted">Organica · Đơn ${o.id}</div><p class="small">Mã QR tự đóng sau <span class="countdown" data-end="${C.qrUntil}" data-onend="closeQr">00:06</span></p></div>`);
-  },
-  closeQr() { App.close(); },
 
   // Mã vạch tích điểm phóng to để nhân viên quét ở quầy
   memberCode() {
@@ -962,7 +955,7 @@ const DESC = {
   c6: { group: 'Nhóm 6 · Bảng 6', title: 'Tìm kiếm, bộ lọc và thông tin sản phẩm', summary: 'Tìm trong hơn 1.000 SKU bằng từ khóa, giọng nói hoặc quét mã, lọc theo chứng nhận và xuất xứ.', reqs: ['Tìm theo từ khóa có gợi ý, nhập bằng giọng nói, quét mã vạch / QR', 'Lọc theo chứng nhận: USDA Organic, EU Organic, canh tác hữu cơ, thu hái tự nhiên, đặc sản vùng cao', 'Lọc theo xuất xứ (Long Thành, Hà Nội, nông trại liên kết, nhập khẩu), giá và tồn kho', 'Chi tiết: xuất xứ, chứng nhận, hạn dùng, bảo quản, đánh giá thật, công thức dùng sản phẩm'], tryit: ['Gõ "ca" để thấy gợi ý', 'Bấm 🎙️ hoặc mã vạch để thử tìm bằng giọng nói / quét mã'] },
   c7: { group: 'Nhóm 7 · Bảng 6', title: 'Giỏ hàng thông minh và chia đợt giao', summary: 'Giỏ gộp hàng mua lẻ với nguyên liệu từ thực đơn và cho chia đơn tuần thành nhiều đợt giao theo lịch nấu.', reqs: ['Gộp số lượng nguyên liệu lặp lại, phân biệt hàng tươi và hàng khô', 'Hiển thị tồn kho hiện tại', 'Chia đơn tuần thành 2–3 đợt giao, ví dụ thứ Hai và thứ Năm', 'Chọn khung giờ cho từng đợt; hàng tươi tự xếp theo ngày nấu', 'Áp voucher và điểm thưởng khi thanh toán'], tryit: ['Chọn 2 hoặc 3 đợt giao và xem hàng tươi được chia theo ngày nấu', 'Đổi ngày và khung giờ từng đợt'] },
   c8: { group: 'Nhóm 8 · Bảng 6', title: 'Thanh toán', summary: 'Các phương thức phổ biến tại Việt Nam, xuất hóa đơn VAT, OTP cho đơn giá trị cao.', reqs: ['Thanh toán khi nhận hàng (COD)', 'Ví điện tử MoMo, ZaloPay, VNPay, ShopeePay', 'Chuyển khoản ngân hàng qua VietQR, thẻ quốc tế Visa / Mastercard / JCB', 'Hóa đơn VAT điện tử (tên công ty, mã số thuế, email)', 'Xác thực OTP cho đơn từ 2.000.000đ', 'Áp voucher và dùng điểm thưởng'], tryit: ['Chọn một phương thức rồi bấm Thanh toán', 'Thử trường hợp lỗi: bấm Hủy trong ví, hoặc nhập sai OTP 3 lần'] },
-  pay: { flow: 'c8', group: 'Nhóm 8 · Bảng 6', title: 'Màn hình thanh toán', summary: 'Mỗi phương thức mô phỏng đúng trải nghiệm thường gặp: chuyển sang ví, quét VietQR, nhập thẻ và OTP.', reqs: ['Ví điện tử: chuyển sang ví, xác nhận hoặc hủy, có đếm ngược thời gian', 'VietQR: mã QR, số tài khoản, nội dung chuyển khoản theo mã đơn, chờ ngân hàng xác nhận', 'Thẻ: số thẻ thử nghiệm điền sẵn, xác thực OTP, app không lưu thông tin thẻ', 'Thành công: mã đơn, điểm được cộng; thất bại: chọn lại phương thức', 'Thanh toán online thành công: hiện mã QR Organica khoảng 6 giây rồi tự đóng'], tryit: ['Mã OTP là 123456', 'Bấm "Hủy giao dịch" để xem màn hình thất bại'] },
+  pay: { flow: 'c8', group: 'Nhóm 8 · Bảng 6', title: 'Màn hình thanh toán', summary: 'Mỗi phương thức mô phỏng đúng trải nghiệm thường gặp: chuyển sang ví, quét VietQR, nhập thẻ và OTP.', reqs: ['Ví điện tử: chuyển sang ví, xác nhận hoặc hủy, có đếm ngược thời gian', 'VietQR: mã QR, số tài khoản, nội dung chuyển khoản theo mã đơn, chờ ngân hàng xác nhận', 'Thẻ: số thẻ thử nghiệm điền sẵn, xác thực OTP, app không lưu thông tin thẻ', 'Thành công: mã đơn, điểm được cộng; thất bại: chọn lại phương thức'], tryit: ['Mã OTP là 123456', 'Bấm "Hủy giao dịch" để xem màn hình thất bại'] },
   c9: { group: 'Nhóm 9 · Bảng 6', title: 'Đơn hàng và theo dõi GPS', summary: 'Theo dõi trạng thái từng đợt giao, vị trí tài xế, mua lại, đánh giá và yêu cầu đổi trả có ảnh.', reqs: ['Trạng thái: chờ xác nhận, đang soạn hàng, đang giao, đã giao', 'Tiến độ riêng cho từng đợt giao; theo dõi GPS', 'Mua lại đơn cũ, đánh giá sản phẩm và giao hàng', 'Yêu cầu đổi trả / hoàn tiền kèm ảnh khi thực phẩm tươi bị hư', 'Xem cách nấu các món trong đơn'], tryit: ['Mở đơn đang giao, bấm "Theo dõi GPS"', 'Mở đơn đã giao, gửi yêu cầu đổi trả kèm ảnh'] },
   c10: { group: 'Nhóm 10 · Bảng 6', title: 'Thành viên, khuyến mãi và cộng đồng', summary: 'Tích điểm theo đơn, lên hạng, đổi quà và săn Flash Sale hàng tươi mỗi ngày.', reqs: ['Tích điểm mỗi đơn; hạng Member, Silver, Gold, Diamond', 'Xem lịch sử điểm, đổi điểm lấy voucher hoặc sản phẩm hữu cơ', 'Ví voucher', 'Flash Sale hàng tươi mỗi ngày để giảm tồn hàng dễ hỏng'], tryit: ['Đổi 500 điểm lấy voucher 50.000đ', 'Mở tab Flash Sale xem đếm ngược'] },
   c11: { group: 'Nhóm 11 · Bảng 6', title: 'Thông báo thông minh', summary: 'Nhắc lên thực đơn, nhắc giao hàng, nhắc hạn dùng và tin khuyến mãi.', reqs: ['Cuối tuần nhắc lên thực đơn tuần sau', 'Cập nhật trạng thái đơn và nhắc trước mỗi đợt giao', 'Nhắc hạn dùng dựa trên thời hạn bảo quản của hàng tươi vừa mua', 'Thông báo hàng theo mùa và voucher sắp hết hạn'], tryit: ['Tắt / bật từng loại thông báo ở cuối trang', 'Chiến dịch nhân viên gửi bên giao diện nhân viên cũng hiện ở đây'] },
@@ -1360,7 +1353,6 @@ const screens = {
         <div class="card" style="width:100%;text-align:left">${o.deliveries.map((x) => `<div class="li"><span class="grow">🚚 Đợt ${x.no}: ${dmy(x.date)}</span><span class="small">${x.slot}</span></div>`).join('')}<div class="li"><span class="grow">⭐ Điểm được cộng</span><b>+${Math.floor(o.total / DB.data.membership.perAmount)}</b></div>${o.vat ? '<div class="li"><span class="grow">🧾 Hóa đơn VAT</span><span class="small">Gửi qua email</span></div>' : ''}</div>
         <button class="btn mt" onclick="App.go('order/${o.id}')">Theo dõi đơn hàng</button>${o.recipes.length ? `<button class="btn soft" onclick="App.go('today')">${icon('chef', 'i')} Xem cách nấu các món đã đặt</button>` : ''}<button class="btn ghost" onclick="App.go('home')">Về trang chủ</button></div>`;
     },
-    after: (id, ok) => { const o = DB.order(id); if (ok === 'ok' && o && C.qrUntil > Date.now()) C.paidQr(o); },
   },
   orders: {
     title: 'Đơn hàng của tôi', back: true, tab: 'account', desc: 'c9', member: 'xem đơn hàng',
