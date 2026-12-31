@@ -368,6 +368,19 @@ svg.i { width: 18px; height: 18px; flex: none; vertical-align: -4px; }
 .land-card h2 { font-size: 40px; letter-spacing: -.02em; }
 .land-go { font-weight: 600; background: var(--fill); color: var(--on); border-radius: 99px; padding: 12px 18px; text-align: center; margin-top: 14px; }
 .land-note { color: #3d474d; font-size: 13px; margin-top: 30px; }
+/* Máy tính: cả khối căn giữa màn hình; --u là 1px của bản gốc, lớn dần theo màn hình. */
+@media (min-width: 901px) {
+  .landing { --u: clamp(.85px, min(100vw / 1240, 100vh / 640), 2.4px); display: grid; place-items: center; }
+  .land { width: calc(980 * var(--u)); max-width: 100%; padding: calc(28 * var(--u)); }
+  .land-logo { height: calc(100 * var(--u)); margin-bottom: calc(28 * var(--u)); border-radius: calc(24 * var(--u)); padding: calc(14 * var(--u)) calc(20 * var(--u)); }
+  .land h1 { font-size: calc(48 * var(--u)); max-width: none; }
+  .land .lead { font-size: calc(18 * var(--u)); max-width: calc(620 * var(--u)); margin: calc(12 * var(--u)) 0 calc(30 * var(--u)); }
+  .land-cards { grid-template-columns: 1fr 1fr; gap: calc(20 * var(--u)); }
+  .land-card { border-radius: calc(32 * var(--u)); padding: calc(28 * var(--u)); }
+  .land-card h2 { font-size: calc(40 * var(--u)); }
+  .land-go { font-size: calc(14 * var(--u)); padding: calc(13 * var(--u)); margin-top: calc(12 * var(--u)); }
+  .land-note { font-size: calc(13 * var(--u)); margin: calc(24 * var(--u)) 0 0; }
+}
 
 /* Cuộn ngang: con trỏ kéo và viền mờ báo còn nội dung */
 .chips:not(.wrap), .hscroll, .banners { cursor: grab; }
