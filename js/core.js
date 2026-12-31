@@ -72,6 +72,8 @@ const DB = {
     this.data = d && d.version === SEED.version ? d : structuredClone(SEED);
     // Đã bỏ phương thức Napas: đơn cũ lưu trong trình duyệt chuyển sang thẻ để không lỗi khi hiển thị.
     [...this.data.orders.map((o) => o.pay), ...(this.data.failedTx || [])].forEach((x) => { if (x.method === 'napas') x.method = 'card'; });
+    // Voucher đổi điểm trước đây chưa lưu người đổi: tìm lại theo lịch sử điểm.
+    this.data.vouchers.forEach((v) => { if (/^DOI\d{5}$/.test(v.code) && !v.owner) v.owner = this.data.customers.find((c) => c.pointsHist?.some((h) => h.text === 'Đổi ' + v.name))?.id; });
     return this.data;
   },
   save() {

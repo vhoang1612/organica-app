@@ -40,5 +40,12 @@ const price = p.price; p.price = 999999; p.stock = 5; C.add('KH05', 1, true);
 C.redeem('KH05', 2500, 'Mật ong');
 assert.equal(C.draft().discount, 0); assert.match(C.draft().vErr, /1\.000\.000đ/);
 p.price = 1000000; assert.deepEqual([C.draft().discount, C.draft().vErr], [50000, '']);
+// Voucher đổi điểm: đơn chưa đủ mức thì không mất voucher; dùng một lần; người khác không thấy; hủy đơn thì dùng lại được
+const has = () => { st.voucher = v.code; return C.draft().voucher?.code === v.code; };
+p.price = 1000; assert.equal(order().voucher, ''); assert(has());
+p.price = 1000000; p.stock = 5; C.add('KH05', 1, true); const o2 = order();
+assert.deepEqual([o2.voucher, o2.discount, has()], [v.code, 50000, false]);
+C.cancelOrder(o2.id); assert(has());
+st.user = 'C002'; assert(!has()); st.voucher = 'FREESHIP'; assert.equal(C.draft().voucher.code, 'FREESHIP');
 p.price = price;
 console.log('OK: món đổi điểm và voucher');
