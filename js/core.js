@@ -69,6 +69,12 @@ const DB = {
       d.reviews.push(...structuredClone(SEED.reviews.filter((v) => !has.has(v.id))));
       d.version = 6;
     }
+    // Bản 6 → 7 thêm đơn mẫu đang giao (OG10298): giữ nguyên dữ liệu đã lưu, bỏ qua nếu cửa hàng đã xóa sản phẩm trong đơn.
+    if (d && d.version === 6) {
+      const o = SEED.orders.find((x) => x.id === 'OG10298');
+      if (!d.orders.some((x) => x.id === o.id) && o.items.every((i) => d.products.some((p) => p.sku === i.sku))) d.orders.unshift(structuredClone(o));
+      d.version = 7;
+    }
     this.data = d && d.version === SEED.version ? d : structuredClone(SEED);
     // Đã bỏ phương thức Napas: đơn cũ lưu trong trình duyệt chuyển sang thẻ để không lỗi khi hiển thị.
     [...this.data.orders.map((o) => o.pay), ...(this.data.failedTx || [])].forEach((x) => { if (x.method === 'napas') x.method = 'card'; });

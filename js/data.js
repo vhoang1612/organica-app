@@ -167,6 +167,9 @@
   orders[4].pay.gatewayAmount = orders[4].total - 15000; // một giao dịch lệch để minh họa đối soát
   orders[3].vat = { company: 'Công ty TNHH Hà Linh', tax: '0312345678', email: 'ketoan@halinh.vn', sent: false };
 
+  // Đơn giao trong hôm nay của tài khoản mẫu, để khách luôn có một đơn mở được trang Theo dõi GPS.
+  orders.unshift(O('OG10298', 'C001', 1, 'RAU14:1,RAU13:1,TH04:1,TR01:1', [], 'momo', 'paid', [[0, '17:00–19:00', 'shipping']]));
+
   // Đánh giá khen mẫu cho mọi sản phẩm: ghép ngẫu nhiên (có hạt giống cố định, nên lần nào mở app cũng như nhau)
   // từ các câu dưới đây, không có hai đánh giá nào trùng nhau. {0} là tên sản phẩm (giữa câu thì viết thường chữ đầu). Bản tiếng Anh được thêm vào bảng dịch.
   const REVIEW_POOL = {
@@ -274,7 +277,7 @@
   };
 
   window.SEED = {
-    version: 6,
+    version: 7,
     products, recipes, customers, orders,
     vouchers: [
       { code: 'CHAOBAN', name: 'Giảm 15% đơn đầu tiên', type: 'percent', value: 15, max: 100000, min: 200000, rule: 'first', active: true, expires: iso(30) },

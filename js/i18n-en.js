@@ -1770,5 +1770,6 @@ window.I18N_EN = {
   "Đang tải blog...": "Loading the blog...",
   "Không tải được blog. Kiểm tra mạng rồi thử lại.": "Couldn't load the blog. Check your connection and try again.",
   "Xem thêm trên organica.vn ↗": "See more on organica.vn ↗",
+  "Kho Organica": "Organica warehouse",
   "Không tìm thấy bài viết này.": "This post was not found.",
 };
