@@ -402,7 +402,9 @@ svg.i { width: 18px; height: 18px; flex: none; vertical-align: -4px; }
 .lang-switch button { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; padding: 8px 14px 8px 10px; border-radius: 999px; font-size: 15px; font-weight: 700; color: var(--muted); }
 .lang-switch button.on { background: var(--fill); color: var(--on); }
 .lang-switch svg { width: 30px; height: 20px; border-radius: 4px; box-shadow: 0 0 0 1px rgba(0,0,0,.12); display: block; }
-.li .lang-switch button { gap: 6px; padding: 7px 10px 7px 7px; font-size: 14px; } .li .lang-switch svg { width: 27px; height: 18px; }
+.li:has(.lang-switch) .t { flex: 1 0 auto; white-space: nowrap; }
+.li .lang-switch { gap: 0; padding: 3px; margin-left: -8px; }
+.li .lang-switch button { gap: 4px; padding: 7px 7px 7px 5px; font-size: 14px; } .li .lang-switch svg { width: 22px; height: 15px; }
 .lang-switch.fixed { position: fixed; top: 14px; right: 16px; z-index: 70; box-shadow: var(--shadow); }
 @media (max-width: 900px) {
   /* Điện thoại: chỉ nổi ở trang chọn vai trò và màn hình chào, các màn hình khác đổi trong Cài đặt / Tài khoản để không che nội dung. */
