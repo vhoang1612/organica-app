@@ -382,16 +382,17 @@ svg.i { width: 18px; height: 18px; flex: none; vertical-align: -4px; }
 .fade-l.fade-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
 
 /* ===== Nút đổi ngôn ngữ (cờ Việt Nam / Anh) ===== */
-.lang-switch { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); flex: none; }
-.lang-switch button { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; padding: 4px 9px 4px 5px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.lang-switch { display: inline-flex; gap: 3px; padding: 4px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); flex: none; }
+.lang-switch button { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; padding: 8px 14px 8px 10px; border-radius: 999px; font-size: 15px; font-weight: 700; color: var(--muted); }
 .lang-switch button.on { background: var(--fill); color: var(--on); }
-.lang-switch svg { width: 22px; height: 15px; border-radius: 3px; box-shadow: 0 0 0 1px rgba(0,0,0,.12); display: block; }
+.lang-switch svg { width: 30px; height: 20px; border-radius: 4px; box-shadow: 0 0 0 1px rgba(0,0,0,.12); display: block; }
+.li .lang-switch button { gap: 6px; padding: 7px 10px 7px 7px; font-size: 14px; } .li .lang-switch svg { width: 27px; height: 18px; }
 .lang-switch.fixed { position: fixed; top: 14px; right: 16px; z-index: 70; box-shadow: var(--shadow); }
 @media (max-width: 900px) {
-  .lang-switch.fixed { top: auto; right: auto; left: 14px; bottom: 88px; }
-  .landing .lang-switch.fixed { inset: 14px 16px auto auto; }
-  .lang-switch.fixed span { display: none; }
-  .lang-switch.fixed button { padding: 5px; }
+  /* Điện thoại: chỉ nổi ở trang chọn vai trò và màn hình chào, các màn hình khác đổi trong Cài đặt / Tài khoản để không che nội dung. */
+  .lang-switch.fixed { top: 10px; right: 12px; }
+  .land, .welcome { padding-top: 76px; }
+  body:not(.landing):not(:has(.welcome)) .lang-switch.fixed { display: none; }
 }
 
 /* Khách tự chia sản phẩm cho từng đợt giao */
