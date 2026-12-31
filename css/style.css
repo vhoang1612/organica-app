@@ -194,12 +194,13 @@ select.input { padding-left: 10px; padding-right: 4px; }
 .banners .banner { flex: 0 0 92%; scroll-snap-align: center; }
 .banner.pic { padding: 0; min-height: 0; aspect-ratio: 720 / 420; overflow: hidden; }
 .banner.pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
-/* Thanh "Bắt đầu": viên thuốc xanh chanh, hai đầu là nút tròn trắng */
-.cta { background: var(--fill); color: var(--on); border-radius: 99px; padding: 7px; display: flex; gap: 12px; align-items: center; cursor: pointer; }
+.cta { background: var(--fill); color: var(--on); border-radius: var(--r); padding: 16px; display: flex; gap: 12px; align-items: center; cursor: pointer; }
 .cta b { font-size: 16px; font-weight: 600; display: block; }
 .cta div span { display: block; font-size: 12px; line-height: 1.35; }
-.cta > span { width: 54px; height: 54px; border-radius: 50%; background: #fff; display: grid; place-items: center; flex: none; }
-.cta .go { margin-left: auto; font-size: 20px; }
+.cta .chev { color: inherit; }
+.ico { width: 44px; height: 44px; border-radius: 14px; background: var(--pri-l); color: var(--pri); display: grid; place-items: center; flex: none; }
+.ico svg { width: 24px; height: 24px; }
+.cta .ico { background: #fff; color: var(--on); }
 .cats button { width: 100px; flex: none; border: 0; background: var(--card); border-radius: 20px; padding: 12px 6px; box-shadow: var(--shadow); font-size: 11.5px; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 6px; line-height: 1.25; }
 .cats button span { font-size: 26px; position: relative; width: 64px; height: 64px; display: grid; place-items: center; }
 .cats button span img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 12px; }
