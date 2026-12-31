@@ -165,6 +165,8 @@ select.input { padding-left: 10px; padding-right: 4px; }
 .pimg { position: relative; display: grid; place-items: center; border-radius: 16px; background: var(--soft); overflow: hidden; aspect-ratio: 1; }
 .pimg span { font-size: 40px; }
 .pimg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pimg:has(img) > span, .cats button span:has(img) { color: transparent; } /* emoji chỉ hiện khi không có ảnh */
+.gift { gap: 12px; } .gift .ico { width: 54px; height: 54px; } .gift b { display: block; font-size: 14px; line-height: 1.35; margin-bottom: 2px; } .gift .btn { flex: none; min-width: 58px; }
 .pimg.sm { width: 54px; flex: none; border-radius: 14px; } .pimg.sm span { font-size: 26px; }
 .pimg.xs { width: 40px; flex: none; border-radius: 12px; } .pimg.xs span { font-size: 20px; }
 .pimg.xxs { display: inline-grid; width: 24px; flex: none; border-radius: 6px; vertical-align: middle; margin-right: 2px; } .pimg.xxs span { font-size: 14px; }
