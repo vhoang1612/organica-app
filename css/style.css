@@ -212,6 +212,7 @@ select.input { padding-left: 10px; padding-right: 4px; }
 .cta .chev { color: inherit; }
 .ico { width: 44px; height: 44px; border-radius: 14px; background: var(--pri-l); color: var(--pri); display: grid; place-items: center; flex: none; }
 .ico svg { width: 24px; height: 24px; }
+.ico.sm { width: 38px; height: 38px; border-radius: 12px; } .ico.sm svg { width: 20px; height: 20px; }
 .ico.big { width: 84px; height: 84px; border-radius: 26px; margin: 0 auto; } .ico.big svg { width: 42px; height: 42px; }
 svg.i { width: 18px; height: 18px; flex: none; vertical-align: -4px; }
 .cta .ico { background: #fff; color: var(--on); }
@@ -352,7 +353,7 @@ svg.i { width: 18px; height: 18px; flex: none; vertical-align: -4px; }
 .img-edit { display: flex; gap: 12px; align-items: center; }
 .img-edit .pimg { width: 96px; flex: none; }
 .lock-note { text-align: center; padding: 40px 20px; color: var(--muted); }
-.lock-note b { font-size: 40px; display: block; margin-bottom: 10px; }
+.lock-note .ico { margin-bottom: 14px; }
 .packing { font-size: 13px; }
 .packing h4 { margin: 12px 0 6px; font-size: 13px; }
 
