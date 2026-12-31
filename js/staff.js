@@ -188,7 +188,7 @@ const A = {
   cancelDelivery(id, no) {
     App.confirm(`Hủy đợt giao ${no} của đơn ${id}? Tiền hàng của đợt này sẽ được hoàn.`, () => {
       const o = DB.order(id); const d = o.deliveries.find((x) => x.no === +no); d.cancelled = true;
-      if (o.deliveries.every((x) => x.cancelled)) o.cancelled = true;
+      if (o.deliveries.every((x) => x.cancelled)) { o.cancelled = true; DB.undoPoints(o); }
       o.log.push({ t: new Date().toISOString(), by: T().user, text: `Hủy đợt ${no}` }); log(`Hủy đợt ${no} của đơn ${id}`); DB.save(); App.refresh();
     }, 'Hủy đợt');
   },
@@ -196,6 +196,7 @@ const A = {
     App.confirm(`Hủy toàn bộ đơn ${id}?`, () => {
       const o = DB.order(id); o.cancelled = true; o.deliveries.forEach((d) => (d.cancelled = true));
       o.items.forEach((i) => { const p = PR(i.sku); if (p) p.stock += i.qty; });
+      DB.undoPoints(o);
       o.log.push({ t: new Date().toISOString(), by: T().user, text: 'Hủy đơn' }); log(`Hủy đơn ${id}, hoàn tồn kho`); DB.save(); App.refresh();
     }, 'Hủy đơn');
   },
@@ -218,7 +219,7 @@ const A = {
   doRefund(id) {
     const o = DB.order(id); const to = val('rf-to');
     o.pay.status = 'refunded'; if (o.returnReq) o.returnReq.status = 'refunded';
-    if (to === 'points') { const c = DB.customer(o.customer); if (c) c.points += Math.round(o.total / DB.data.membership.redeemValue); }
+    if (to === 'points') DB.addPoints(DB.customer(o.customer), Math.round((o.total * (o.returnReq?.refundTo === 'points' ? 1.1 : 1)) / DB.data.membership.redeemValue), `Hoàn tiền đơn ${id}`, 0); // khách chọn hoàn bằng điểm được cộng thêm 10%
     log(`Hoàn tiền đơn ${id} (${fmt(o.total)}) về ${{ wallet: 'ví', bank: 'ngân hàng', points: 'điểm', voucher: 'voucher' }[to]}`); DB.save(); App.close(); App.toast('Đã hoàn tiền'); App.refresh();
   },
   sendVat(id) { const o = DB.order(id); o.vat.sent = true; o.vat.no = 'HD' + Date.now().toString().slice(-7); log(`Gửi hóa đơn VAT ${o.vat.no} cho đơn ${id} tới ${o.vat.email}`); DB.save(); App.toast('Đã gửi hóa đơn điện tử'); App.refresh(); },
@@ -226,7 +227,7 @@ const A = {
   // CRM
   adjustPoints(id) {
     const n = +val('pt-n'); if (!n) return;
-    const c = DB.customer(id); c.points = Math.max(0, c.points + n); if (n > 0) c.lifetime += n;
+    const c = DB.customer(id); DB.addPoints(c, n, 'Organica điều chỉnh điểm' + (val('pt-r') ? ' · ' + val('pt-r') : ''));
     log(`Điều chỉnh điểm ${c.name}: ${n > 0 ? '+' : ''}${n} (${val('pt-r') || 'không ghi lý do'})`); DB.save(); App.toast('Đã cập nhật điểm'); App.refresh();
   },
   saveRules() {
@@ -529,7 +530,7 @@ const sscreens = {
     render: () => {
       const q = norm(T().cq); const m = DB.data.membership;
       return `<div class="search">${icon('search')}<input placeholder="Tên, số điện thoại" value="${esc(T().cq)}" onchange="T().cq=this.value;App.save();App.refresh()"></div>
-        <div class="card mt">${DB.data.customers.filter((c) => !q || norm(c.name + c.phone).includes(q)).map((c) => { const os = DB.data.orders.filter((o) => o.customer === c.id); return `<div class="li tap" onclick="App.go('customer/${c.id}')"><span class="logo-mark" style="width:38px;height:38px;border-radius:50%;font-size:15px">${esc(c.name.split(' ').pop()[0])}</span><div class="grow"><div class="t small">${esc(c.name)}</div><div class="s">${c.phone} · ${os.length} đơn · ${fmt(os.reduce((s, o) => s + o.total, 0))}</div></div><span class="tag gold">${DB.tier(c.lifetime).name}</span></div>`; }).join('')}</div>
+        <div class="card mt" data-live>${DB.data.customers.filter((c) => !q || norm(c.name + c.phone).includes(q)).map((c) => { const os = DB.data.orders.filter((o) => o.customer === c.id); return `<div class="li tap" onclick="App.go('customer/${c.id}')"><span class="logo-mark" style="width:38px;height:38px;border-radius:50%;font-size:15px">${esc(c.name.split(' ').pop()[0])}</span><div class="grow"><div class="t small">${esc(c.name)}</div><div class="s">${c.phone} · ${os.length} đơn · ${fmt(os.reduce((s, o) => s + o.total, 0))}</div></div><span class="tag gold">${DB.tier(c.lifetime).name}</span></div>`; }).join('')}</div>
         <div class="card"><b>Quy tắc tích điểm & hạng thành viên</b><div class="row gap mt"><div class="field grow"><label>Số tiền cho 1 điểm (đ)</label><input id="ru-per" type="number" class="input" value="${m.perAmount}"></div><div class="field grow"><label>Giá trị 1 điểm (đ)</label><input id="ru-red" type="number" class="input" value="${m.redeemValue}"></div></div>
         <div class="row gap">${m.tiers.map((t, i) => `<div class="field grow"><label>${t.name}</label><input id="ru-t${i}" type="number" class="input" value="${t.min}" ${i ? '' : 'disabled'}></div>`).join('')}</div><p class="small muted">Điểm tích lũy tối thiểu để lên hạng.</p><button class="btn sm" onclick="A.saveRules()">Lưu quy tắc</button></div>`;
     },
@@ -540,7 +541,7 @@ const sscreens = {
       const c = DB.customer(id); const os = DB.data.orders.filter((o) => o.customer === id);
       const top = {}; os.forEach((o) => o.items.forEach((i) => (top[i.sku] = (top[i.sku] || 0) + i.qty)));
       const fam = c.family;
-      return `<div class="card"><div class="row between"><b>${esc(c.name)}</b><span class="tag gold">${DB.tier(c.lifetime).name}</span></div><div class="small muted">${c.phone} · ${esc(c.email)} · thành viên từ ${c.joined}</div><div class="kpis mt">${kpi('Điểm hiện có', c.points)}${kpi('Tổng chi tiêu', fmt(os.reduce((s, o) => s + o.total, 0)))}${kpi('Số đơn', os.length)}${kpi('Đơn theo thực đơn', os.length ? Math.round((os.filter((o) => o.type === 'menu').length / os.length) * 100) + '%' : '—')}</div></div>
+      return `<div class="card" data-live><div class="row between"><b>${esc(c.name)}</b><span class="tag gold">${DB.tier(c.lifetime).name}</span></div><div class="small muted">${c.phone} · ${esc(c.email)} · thành viên từ ${c.joined}</div><div class="kpis mt">${kpi('Điểm hiện có', c.points)}${kpi('Tổng chi tiêu', fmt(os.reduce((s, o) => s + o.total, 0)))}${kpi('Số đơn', os.length)}${kpi('Đơn theo thực đơn', os.length ? Math.round((os.filter((o) => o.type === 'menu').length / os.length) * 100) + '%' : '—')}</div></div>
         <div class="card"><b>Hồ sơ gia đình</b>${fam ? `<div class="small mt">${fam.people} người: ${fam.members.map((m) => `${esc(m.role)} ${m.age}t`).join(', ')}</div><div class="small">Chế độ: ${DIET[fam.diet]} · Dị ứng: ${fam.allergies.join(', ') || 'không'} · Ngân sách ${fmt(fam.budget)}/tuần</div>` : '<p class="small muted">Chưa khai báo</p>'}</div>
         <div class="card"><b>Hay mua</b><div class="row gap wrap mt">${Object.entries(top).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([s, n]) => `<span class="tag">${PR(s) ? pimg(PR(s), 'xxs') : ''} ${esc(PR(s)?.name || s)} ×${n}</span>`).join('') || '<span class="small muted">Chưa có</span>'}</div></div>
         <div class="card"><b>Lịch sử đơn</b>${os.map((o) => `<div class="li tap" onclick="App.go('order/${o.id}')"><span class="grow small">${o.id} · ${hm(o.created)}</span>${statusPill(DB.orderStatus(o))}<b class="small">${fmt(o.total)}</b></div>`).join('') || '<p class="small muted">Chưa có đơn</p>'}</div>
