@@ -75,6 +75,7 @@ Hai nút **Organica News** (`blogs/news`) và **Nutrition Blogs** (`blogs/an-huu
 node tests/check-data.js
 node tests/check-chatbot.js
 node tests/check-points.js
+node tests/check-gifts.js
 ```
 
 ## Tiếng Việt / English

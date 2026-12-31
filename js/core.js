@@ -48,6 +48,7 @@ function pimg(p, cls = '') {
 // Ảnh món ăn: file assets/recipes/<mã món>.jpg, không có thì hiện emoji.
 const rimg = (r, cls = '') => `<div class="pimg ${cls}"><span>${r.emoji}</span><img src="assets/recipes/${r.id}.jpg" alt="" loading="lazy" onerror="this.remove()"></div>`;
 
+const GIFT_BACK = 'Trả lại điểm món quà bỏ khỏi giỏ';
 const DB = {
   KEY: 'organica_db',
   data: null,
@@ -103,8 +104,13 @@ const DB = {
     o.pointsUndone = true;
     const c = this.customer(o.customer); const earned = o.earn ?? Math.floor(o.total / this.data.membership.perAmount); // đơn cũ chưa lưu earn
     this.addPoints(c, o.pointsUsed || 0, `Hoàn điểm đã dùng cho đơn ${o.id}`, 0);
+    this.refundGifts(o.gifts, `Hoàn điểm đổi quà của đơn ${o.id}`);
     this.addPoints(c, -earned, `Thu lại điểm đơn ${o.id} đã hủy`, -earned);
   },
+  // Món đổi bằng điểm: gifts là danh sách { cost, by }, mỗi món một phần tử, by là khách đã trả điểm.
+  refundGifts(gifts, text) { (gifts || []).forEach((g) => this.addPoints(this.customer(g.by), g.cost, text, 0)); },
+  // Tiền của một dòng hàng trong giỏ hoặc trong đơn, món đổi điểm (free) không tính tiền.
+  lineTotal(i) { return (i.qty - (i.free || 0)) * i.price; },
   flashPrice(p) { const f = this.data.flash.items.find((i) => i.sku === p.sku); return f ? Math.round(p.price * (1 - f.pct / 100) / 1000) * 1000 : null; },
 };
 
@@ -139,7 +145,7 @@ const App = {
     try { saved = JSON.parse(localStorage.getItem(cfg.key) || '{}'); } catch (e) { /* bỏ qua */ }
     this.state = Object.assign(structuredClone(cfg.defaults), saved);
     DB.load();
-    if (this.state.cart) Object.keys(this.state.cart).forEach((sku) => { if (!DB.product(sku)) delete this.state.cart[sku]; }); // sản phẩm đã bị xóa khỏi cửa hàng
+    if (this.state.cart) Object.keys(this.state.cart).forEach((sku) => { if (DB.product(sku)) return; DB.refundGifts(this.state.cart[sku].gifts, GIFT_BACK); DB.save(); delete this.state.cart[sku]; this.save(); }); // sản phẩm đã bị xóa khỏi cửa hàng
     window.addEventListener('hashchange', () => { this.close(); this.render(); });
     window.addEventListener('storage', (e) => { if (e.key === DB.KEY) this.sync(); });
     $('#desc-fab').onclick = () => document.body.classList.toggle('show-desc');
