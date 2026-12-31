@@ -357,9 +357,7 @@ svg.i { width: 18px; height: 18px; flex: none; vertical-align: -4px; }
 /* ===== Trang chọn vai trò ===== */
 .landing { background: var(--page); min-height: 100vh; }
 .land { max-width: 980px; margin: 0 auto; padding: 60px 28px; }
-.land-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 40px; }
-.land-brand b { font-size: 22px; display: block; letter-spacing: -.02em; }
-.land-brand small { color: #3d474d; }
+.land-logo { display: block; height: 100px; margin: 0 0 32px; background: #fff; border-radius: 24px; padding: 14px 20px; }
 .logo-mark { width: 48px; height: 48px; border-radius: 50%; background: var(--fill); color: var(--on); display: grid; place-items: center; font-weight: 700; font-size: 26px; }
 .land h1 { font-size: clamp(30px, 5vw, 48px); letter-spacing: -.03em; max-width: 680px; }
 .land .lead { font-size: 18px; color: #3d474d; max-width: 620px; margin: 14px 0 36px; }
@@ -367,10 +365,8 @@ svg.i { width: 18px; height: 18px; flex: none; vertical-align: -4px; }
 .land-card { background: #fff; border-radius: 32px; padding: 28px; text-decoration: none; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 10px; transition: transform .15s, box-shadow .15s; border: 2px solid transparent; }
 .land-card:hover { transform: translateY(-3px); box-shadow: 0 16px 40px rgba(31,42,32,.12); }
 .land-card:hover { border-color: var(--fill); }
-.land-emoji { font-size: 44px; }
-.land-card h2 { font-size: 24px; }
-.land-card p { color: var(--muted); margin: 0; flex: 1; }
-.land-go { font-weight: 600; background: var(--fill); color: var(--on); border-radius: 99px; padding: 12px 18px; text-align: center; margin-top: 8px; }
+.land-card h2 { font-size: 40px; letter-spacing: -.02em; }
+.land-go { font-weight: 600; background: var(--fill); color: var(--on); border-radius: 99px; padding: 12px 18px; text-align: center; margin-top: 14px; }
 .land-note { color: #3d474d; font-size: 13px; margin-top: 30px; }
 
 /* Cuộn ngang: con trỏ kéo và viền mờ báo còn nội dung */
@@ -393,6 +389,7 @@ svg.i { width: 18px; height: 18px; flex: none; vertical-align: -4px; }
 .lang-switch.fixed { position: fixed; top: 14px; right: 16px; z-index: 70; box-shadow: var(--shadow); }
 @media (max-width: 900px) {
   .lang-switch.fixed { top: auto; right: auto; left: 14px; bottom: 88px; }
+  .landing .lang-switch.fixed { inset: 14px 16px auto auto; }
   .lang-switch.fixed span { display: none; }
   .lang-switch.fixed button { padding: 5px; }
 }
