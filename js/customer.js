@@ -4,6 +4,10 @@ const me = () => (S().user ? DB.customer(S().user) : null);
 const P = (sku) => DB.product(sku);
 const cartCount = () => Object.values(S().cart).reduce((s, i) => s + i.single + i.menu, 0);
 const stars = (n) => '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n));
+const giftCount = (it) => it.gifts?.length || 0; // số món đổi bằng điểm, đã tính trong it.single
+const GIFT_VOUCHER_MIN = 1000000; // voucher đổi điểm chỉ dùng cho đơn từ mức này
+// Voucher khách đang dùng được. Voucher đổi điểm (có owner) chỉ của người đã đổi và dùng một lần; đơn bị hủy thì dùng lại được.
+const myVouchers = () => DB.data.vouchers.filter((v) => v.active && (!v.owner || (v.owner === S().user && !DB.data.orders.some((o) => o.voucher === v.code && !o.cancelled))));
 const unitPrice = (p) => DB.flashPrice(p) || p.price;
 const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const todayIso = () => localDate();
@@ -267,7 +271,7 @@ const AI = {
       return done(`<p>Cửa hàng Organica${city ? ' tại ' + city : ''}:</p><ul>${l.map((x) => `<li><b>${esc(x.name)}</b>: ${esc(x.addr)} (${x.hours}, ${x.phone})</li>`).join('')}</ul>`, 'shop');
     }
     if (/voucher|ma giam|khuyen mai|giam gia|uu dai|coupon/.test(t)) {
-      const l = DB.data.vouchers.filter((v) => v.active && v.expires >= todayIso());
+      const l = myVouchers().filter((v) => v.expires >= todayIso());
       return done(l.length ? `<p>Voucher đang có:</p><ul>${l.map((v) => `<li><b>${v.code}</b>: ${esc(v.name)}${v.min ? ', đơn từ ' + fmt(v.min) : ''} (HSD ${dmy(v.expires)})</li>`).join('')}</ul><p class="small muted">Chọn voucher ở bước thanh toán.</p>` : '<p>Hiện chưa có voucher nào đang chạy.</p>', 'shop');
     }
     if (sc.have.length && /\bgia\b|bao nhieu tien|may tien|bao tien|con hang|het hang|xuat xu|bao quan|chung nhan|con khong|^mua\b|^(dat|order) /.test(t) && !cook) {
@@ -572,13 +576,21 @@ const C = {
     if (!silent) { App.toast(cut ? `${p.name}: chỉ còn ${p.stock} sản phẩm trong kho` : `Đã thêm ${p.name} vào giỏ`); App.refresh(); }
     return cut;
   },
-  // Không cho đặt quá tồn kho: cắt phần mua lẻ trước, rồi phần từ thực đơn. Trả 1 nếu đã phải cắt.
+  // Không cho đặt quá tồn kho: cắt phần mua lẻ trước, rồi phần từ thực đơn, cuối cùng mới tới món đổi điểm (nằm trong single). Trả 1 nếu đã phải cắt.
   cap(sku) {
     const it = S().cart[sku]; if (!it) return 0;
-    const over = it.single + it.menu - Math.max(0, P(sku).stock); if (over <= 0) return 0;
-    const s = Math.min(it.single, over); it.single -= s; it.menu -= over - s;
+    let over = it.single + it.menu - Math.max(0, P(sku).stock); if (over <= 0) return 0;
+    const s = Math.min(it.single - giftCount(it), over); it.single -= s; over -= s;
+    const m = Math.min(it.menu, over); it.menu -= m; it.single -= over - m;
+    C.returnGifts(it);
     if (it.single + it.menu <= 0) delete S().cart[sku];
     return 1;
+  },
+  // Món đổi điểm bị bỏ khỏi giỏ thì trả lại điểm. Trả về số điểm đã trả.
+  returnGifts(it) {
+    const out = (it.gifts || []).splice(it.single); if (!out.length) return 0;
+    DB.refundGifts(out, GIFT_BACK); DB.save();
+    return out.reduce((s, g) => s + g.cost, 0);
   },
   capAll() {
     const n = Object.keys(S().cart).reduce((k, sku) => k + C.cap(sku), 0);
@@ -589,7 +601,8 @@ const C = {
     const it = S().cart[sku]; if (!it) return;
     const p = P(sku);
     if (d > 0 && it.single + it.menu >= p.stock) { C.cap(sku); App.save(); App.toast(`${p.name}: chỉ còn ${Math.max(0, p.stock)} sản phẩm trong kho`); App.refresh(); return; }
-    if (d > 0) it.single++; else if (it.single > 0) it.single--; else if (it.menu > 0) it.menu--;
+    if (d > 0) it.single++; else if (it.single > giftCount(it)) it.single--; else if (it.menu > 0) it.menu--; else it.single--;
+    const back = C.returnGifts(it); if (back) App.toast(`Đã trả lại ${back} điểm`);
     if (it.single + it.menu <= 0) delete S().cart[sku];
     App.save(); App.refresh();
   },
@@ -628,12 +641,12 @@ const C = {
   },
   draft() {
     const st = DB.data.settings;
-    const items = Object.entries(S().cart).map(([sku, it]) => ({ sku, qty: it.single + it.menu, price: unitPrice(P(sku)), menu: it.menu }));
-    const subtotal = items.reduce((s, i) => s + i.qty * i.price, 0);
+    const items = Object.entries(S().cart).map(([sku, it]) => ({ sku, qty: it.single + it.menu, free: giftCount(it), price: unitPrice(P(sku)), menu: it.menu }));
+    const subtotal = items.reduce((s, i) => s + DB.lineTotal(i), 0);
     const k = S().delivery.k;
     let ship = (subtotal >= st.freeMin ? 0 : st.baseShip) + (k - 1) * st.chillFee;
     const isMenu = items.some((i) => i.menu);
-    const v = DB.data.vouchers.find((x) => x.code === S().voucher);
+    const v = myVouchers().find((x) => x.code === S().voucher);
     let discount = 0; let vErr = '';
     if (v) {
       const tier = DB.tier(me()?.lifetime || 0).name;
@@ -642,7 +655,7 @@ const C = {
       else if (v.rule === 'vip' && !['Gold', 'Diamond'].includes(tier)) vErr = 'Chỉ dành cho hạng Gold trở lên';
       else if (v.rule === 'first' && DB.data.orders.some((o) => o.customer === S().user)) vErr = 'Chỉ áp dụng cho đơn đầu tiên';
       else if (v.type === 'percent') discount = Math.min(v.max, (subtotal * v.value) / 100);
-      else if (v.type === 'amount') discount = v.value;
+      else if (v.type === 'amount') discount = Math.min(v.value, subtotal + ship);
       else { discount = Math.min(ship, v.max); }
     }
     const pts = me()?.points || 0; const rv = DB.data.membership.redeemValue;
@@ -659,7 +672,7 @@ const C = {
   },
   pickVoucher() {
     const d = C.draft();
-    App.modal(`<h3>Chọn voucher</h3>${DB.data.vouchers.filter((v) => v.active).map((v) => `<div class="card tap row gap" onclick="S().voucher='${v.code}';App.save();App.close();App.refresh()"><span class="tag acc">${v.code}</span><div class="grow"><div class="strong small">${esc(v.name)}</div><div class="small muted">HSD ${dmy(v.expires)}${v.min ? ' · đơn từ ' + fmt(v.min) : ''}</div></div>${S().voucher === v.code ? '✓' : ''}</div>`).join('')}<button class="btn ghost mt" onclick="S().voucher='';App.save();App.close();App.refresh()">Không dùng voucher</button>${d.vErr ? `<p class="err-msg">${d.vErr}</p>` : ''}`);
+    App.modal(`<h3>Chọn voucher</h3>${myVouchers().map((v) => `<div class="card tap row gap" onclick="S().voucher='${v.code}';App.save();App.close();App.refresh()"><span class="tag acc">${v.code}</span><div class="grow"><div class="strong small">${esc(v.name)}</div><div class="small muted">HSD ${dmy(v.expires)}${v.min ? ' · đơn từ ' + fmt(v.min) : ''}</div></div>${S().voucher === v.code ? '✓' : ''}</div>`).join('')}<button class="btn ghost mt" onclick="S().voucher='';App.save();App.close();App.refresh()">Không dùng voucher</button>${d.vErr ? `<p class="err-msg">${d.vErr}</p>` : ''}`);
   },
   saveCheckoutFields() {
     S().vat = $('#vat-on')?.checked ? { company: $('#vat-co')?.value || '', tax: $('#vat-tax')?.value || '', email: $('#vat-mail')?.value || '' } : null;
@@ -707,8 +720,8 @@ const C = {
     const recipes = d.isMenu && st.plan ? [...new Set(st.plan.items.map((i) => i.rid))] : [];
     const order = {
       id, customer: st.user, name: c.name, phone: c.phone, address: st.addresses[0].text, created: new Date().toISOString(),
-      items: d.items.map(({ sku, qty, price }) => ({ sku, qty, price })), recipes, type: d.isMenu ? 'menu' : 'single',
-      subtotal: d.subtotal, ship: d.ship, discount: d.discount + d.pointsValue, voucher: d.voucher?.code || '', pointsUsed: d.pointsUsed, earn: d.earn, total: d.total, note: st.note,
+      items: d.items.map(({ sku, qty, free, price }) => ({ sku, qty, free, price })), gifts: Object.values(st.cart).flatMap((it) => it.gifts || []), recipes, type: d.isMenu ? 'menu' : 'single',
+      subtotal: d.subtotal, ship: d.ship, discount: d.discount + d.pointsValue, voucher: d.vErr ? '' : d.voucher?.code || '', pointsUsed: d.pointsUsed, earn: d.earn, total: d.total, note: st.note,
       pay: { method: C.pay.method, status: payStatus, txn: C.pay.method.toUpperCase().slice(0, 2) + Date.now().toString().slice(-8), reconciled: false, gatewayAmount: d.total },
       vat: st.vat ? { ...st.vat, sent: false } : null, deliveries: groups.length ? groups : [{ no: 1, date: st.delivery.list[0].date, slot: st.delivery.list[0].slot, status: 'pending', cancelled: false }],
       rating: null, returnReq: null, cancelled: false, log: [],
@@ -848,13 +861,19 @@ const C = {
 
   // Thành viên
   redeem(kind, cost, label) {
-    const enough = () => me().points >= cost || (App.toast('Bạn chưa đủ điểm'), false);
+    if (kind === 'voucher') label += ` cho đơn từ ${fmt(GIFT_VOUCHER_MIN)}`;
+    const enough = () => {
+      if (me().points < cost) { App.toast('Bạn chưa đủ điểm'); return false; }
+      const it = S().cart[kind];
+      if (kind !== 'voucher' && P(kind).stock <= (it ? it.single + it.menu : 0)) { App.toast(`${P(kind).name} tạm hết hàng`); return false; }
+      return true;
+    };
     if (!enough()) return;
     App.confirm(`Dùng ${cost} điểm để đổi ${label}?`, () => {
       if (!enough()) return; // điểm có thể vừa đổi ở tab khác trong lúc chờ xác nhận
       DB.addPoints(me(), -cost, 'Đổi ' + label);
-      if (kind === 'voucher') { const code = 'DOI' + Date.now().toString().slice(-5); DB.data.vouchers.push({ code, name: label, type: 'amount', value: 50000, max: 50000, min: 0, rule: 'all', active: true, expires: addDays(todayIso(), 30) }); }
-      else C.add(kind, 1, true);
+      if (kind === 'voucher') { let code; do code = 'DOI' + String(Math.random()).slice(2, 7).padEnd(5, '0'); while (DB.data.vouchers.some((v) => v.code === code)); DB.data.vouchers.push({ code, name: label, type: 'amount', value: 50000, max: 50000, min: GIFT_VOUCHER_MIN, rule: 'all', active: true, expires: addDays(todayIso(), 30), owner: S().user }); }
+      else { C.add(kind, 1, true); (S().cart[kind].gifts ||= []).push({ cost, by: S().user }); }
       DB.save(); App.save();
       App.toast('Đổi điểm thành công'); App.refresh();
     });
@@ -957,7 +976,7 @@ const DESC = {
   c8: { group: 'Nhóm 8 · Bảng 6', title: 'Thanh toán', summary: 'Các phương thức phổ biến tại Việt Nam, xuất hóa đơn VAT, OTP cho đơn giá trị cao.', reqs: ['Thanh toán khi nhận hàng (COD)', 'Ví điện tử MoMo, ZaloPay, VNPay, ShopeePay', 'Chuyển khoản ngân hàng qua VietQR, thẻ quốc tế Visa / Mastercard / JCB', 'Hóa đơn VAT điện tử (tên công ty, mã số thuế, email)', 'Xác thực OTP cho đơn từ 2.000.000đ', 'Áp voucher và dùng điểm thưởng'], tryit: ['Chọn một phương thức rồi bấm Thanh toán', 'Thử trường hợp lỗi: bấm Hủy trong ví, hoặc nhập sai OTP 3 lần'] },
   pay: { flow: 'c8', group: 'Nhóm 8 · Bảng 6', title: 'Màn hình thanh toán', summary: 'Mỗi phương thức mô phỏng đúng trải nghiệm thường gặp: chuyển sang ví, quét VietQR, nhập thẻ và OTP.', reqs: ['Ví điện tử: chuyển sang ví, xác nhận hoặc hủy, có đếm ngược thời gian', 'VietQR: mã QR, số tài khoản, nội dung chuyển khoản theo mã đơn, chờ ngân hàng xác nhận', 'Thẻ: số thẻ thử nghiệm điền sẵn, xác thực OTP, app không lưu thông tin thẻ', 'Thành công: mã đơn, điểm được cộng; thất bại: chọn lại phương thức'], tryit: ['Mã OTP là 123456', 'Bấm "Hủy giao dịch" để xem màn hình thất bại'] },
   c9: { group: 'Nhóm 9 · Bảng 6', title: 'Đơn hàng và theo dõi GPS', summary: 'Theo dõi trạng thái từng đợt giao, vị trí tài xế, mua lại, đánh giá và yêu cầu đổi trả có ảnh.', reqs: ['Trạng thái: chờ xác nhận, đang soạn hàng, đang giao, đã giao', 'Tiến độ riêng cho từng đợt giao; theo dõi GPS', 'Mua lại đơn cũ, đánh giá sản phẩm và giao hàng', 'Yêu cầu đổi trả / hoàn tiền kèm ảnh khi thực phẩm tươi bị hư', 'Xem cách nấu các món trong đơn'], tryit: ['Mở đơn đang giao, bấm "Theo dõi GPS"', 'Mở đơn đã giao, gửi yêu cầu đổi trả kèm ảnh'] },
-  c10: { group: 'Nhóm 10 · Bảng 6', title: 'Thành viên, khuyến mãi và cộng đồng', summary: 'Tích điểm theo đơn, lên hạng, đổi quà và săn Flash Sale hàng tươi mỗi ngày.', reqs: ['Tích điểm mỗi đơn; hạng Member, Silver, Gold, Diamond', 'Xem lịch sử điểm, đổi điểm lấy voucher hoặc sản phẩm hữu cơ', 'Ví voucher', 'Flash Sale hàng tươi mỗi ngày để giảm tồn hàng dễ hỏng'], tryit: ['Đổi 500 điểm lấy voucher 50.000đ', 'Mở tab Flash Sale xem đếm ngược'] },
+  c10: { group: 'Nhóm 10 · Bảng 6', title: 'Thành viên, khuyến mãi và cộng đồng', summary: 'Tích điểm theo đơn, lên hạng, đổi quà và săn Flash Sale hàng tươi mỗi ngày.', reqs: ['Tích điểm mỗi đơn; hạng Member, Silver, Gold, Diamond', 'Xem lịch sử điểm, đổi điểm lấy voucher hoặc sản phẩm hữu cơ', 'Ví voucher', 'Flash Sale hàng tươi mỗi ngày để giảm tồn hàng dễ hỏng'], tryit: ['Đổi 500 điểm lấy voucher 50.000đ cho đơn từ 1.000.000đ', 'Mở tab Flash Sale xem đếm ngược'] },
   c11: { group: 'Nhóm 11 · Bảng 6', title: 'Thông báo thông minh', summary: 'Nhắc lên thực đơn, nhắc giao hàng, nhắc hạn dùng và tin khuyến mãi.', reqs: ['Cuối tuần nhắc lên thực đơn tuần sau', 'Cập nhật trạng thái đơn và nhắc trước mỗi đợt giao', 'Nhắc hạn dùng dựa trên thời hạn bảo quản của hàng tươi vừa mua', 'Thông báo hàng theo mùa và voucher sắp hết hạn'], tryit: ['Tắt / bật từng loại thông báo ở cuối trang', 'Chiến dịch nhân viên gửi bên giao diện nhân viên cũng hiện ở đây'] },
   c12: { group: 'Nhóm 12 · Bảng 6', title: 'Tài khoản, cửa hàng và hỗ trợ', summary: 'Quản lý hồ sơ, địa chỉ, yêu thích, danh sách cửa hàng và các kênh hỗ trợ.', reqs: ['Hồ sơ, địa chỉ giao hàng, sản phẩm và công thức yêu thích', 'Cửa hàng tại TP HCM, Hà Nội, Hạ Long với giờ mở cửa và số điện thoại', 'Live chat, chatbot AI về sản phẩm và dinh dưỡng, hotline, Zalo OA, FAQ đổi trả', 'Đổi mật khẩu, cài đặt thông báo, chọn tiếng Việt / English, xóa tài khoản'], tryit: ['Mở "Hỗ trợ" và hỏi chatbot: "giá bí đỏ"', 'Vào Cài đặt để thử đổi ngôn ngữ'] },
 };
@@ -1286,7 +1305,7 @@ const screens = {
       const st = S(); const keys = Object.keys(st.cart);
       if (!keys.length) return `<div class="center mt2"><span class="ico big">${icon('cart')}</span><h3 class="mt">Giỏ hàng trống</h3><p class="muted">Lên thực đơn tuần rồi thêm vào giỏ hàng để mua đủ nguyên liệu trong một chạm.</p><button class="btn mt" onclick="App.go('ai')">${icon('spark', 'i')} Lên thực đơn với AI</button></div>`;
       const d = C.draft();
-      const row = (sku) => { const p = P(sku); const it = st.cart[sku]; const src = it.menu && it.single ? 'Thực đơn + mua lẻ' : it.menu ? 'Từ thực đơn' : 'Mua lẻ'; return `<div class="li">${pimg(p, 'sm')}<div class="grow"><div class="t">${esc(p.name)}</div><div class="s"><span class="tag ${it.menu ? '' : 'gray'}">${src}</span> ${p.stock < it.single + it.menu ? `<span style="color:var(--red)">chỉ còn ${p.stock}</span>` : `còn ${p.stock}`}</div><div class="strong small mt" style="margin-top:4px">${fmt(unitPrice(p) * (it.single + it.menu))}</div></div><div class="qty"><button onclick="C.qty('${sku}',-1)" aria-label="Bớt">−</button><span>${it.single + it.menu}</span><button onclick="C.qty('${sku}',1)" aria-label="Thêm">+</button></div></div>`; };
+      const row = (sku) => { const p = P(sku); const it = st.cart[sku]; const g = giftCount(it); const src = it.menu && it.single > g ? 'Thực đơn + mua lẻ' : it.menu ? 'Từ thực đơn' : 'Mua lẻ'; return `<div class="li">${pimg(p, 'sm')}<div class="grow"><div class="t">${esc(p.name)}</div><div class="s">${it.single + it.menu > g ? `<span class="tag ${it.menu ? '' : 'gray'}">${src}</span> ` : ''}${g ? `<span class="tag acc">Quà đổi điểm ×${g}</span> ` : ''}${p.stock < it.single + it.menu ? `<span style="color:var(--red)">chỉ còn ${p.stock}</span>` : `còn ${p.stock}`}</div><div class="strong small mt" style="margin-top:4px">${fmt(unitPrice(p) * (it.single + it.menu - g))}</div></div><div class="qty"><button onclick="C.qty('${sku}',-1)" aria-label="Bớt">−</button><span>${it.single + it.menu}</span><button onclick="C.qty('${sku}',1)" aria-label="Thêm">+</button></div></div>`; };
       const fresh = keys.filter((k) => P(k).perish); const dry = keys.filter((k) => !P(k).perish);
       const dl = st.delivery;
       return `${fresh.length ? `<div class="card"><div class="row between"><b>🥬 Hàng tươi (${fresh.length})</b><span class="small muted">giao lạnh</span></div>${fresh.map(row).join('')}</div>` : ''}
@@ -1371,7 +1390,7 @@ const screens = {
       const s = DB.orderStatus(o); const steps = ['pending', 'packing', 'shipping', 'delivered'];
       return `<div class="card"><div class="row between"><b>Trạng thái</b><span class="status ${s}">${ORDER_STATUS[s]}</span></div><div class="small muted">Đặt lúc ${hm(o.created)}</div></div>
         ${o.deliveries.map((d) => `<div class="card"><div class="row between"><b>🚚 Đợt ${d.no} · ${dmy(d.date)}</b><span class="small muted">${d.slot}</span></div>${d.cancelled ? '<span class="status cancelled">Đã hủy đợt này</span>' : `<div class="steps">${steps.map((x, i) => `<div class="st ${i <= steps.indexOf(d.status) ? 'done' : ''}"><i>${i <= steps.indexOf(d.status) ? '✓' : ''}</i>${ORDER_STATUS[x]}</div>`).join('')}</div>${d.status === 'shipping' ? `<button class="btn sm mt" onclick="App.go('track/${o.id}/${d.no}')">📍 Theo dõi GPS</button>` : ''}`}${d.skus ? `<div class="small muted mt">${d.skus.map((k) => P(k).name + (d.qty?.[k] ? ' ×' + d.qty[k] : '')).join(', ')}</div>` : ''}</div>`).join('')}
-        <div class="card"><b>Sản phẩm</b>${o.items.map((i) => `<div class="li">${pimg(P(i.sku), 'xs')}<span class="grow small">${esc(P(i.sku).name)} × ${i.qty}</span><b class="small">${fmt(i.qty * i.price)}</b></div>`).join('')}</div>
+        <div class="card"><b>Sản phẩm</b>${o.items.map((i) => `<div class="li">${pimg(P(i.sku), 'xs')}<span class="grow small">${esc(P(i.sku).name)} × ${i.qty}${i.free ? ` <span class="tag acc">Quà đổi điểm ×${i.free}</span>` : ''}</span><b class="small">${fmt(DB.lineTotal(i))}</b></div>`).join('')}</div>
         ${o.recipes.length ? `<div class="card"><b>${icon('chef', 'i')} Món nấu từ đơn này</b>${o.recipes.map((rid) => { const r = DB.recipe(rid); return `<div class="li tap" onclick="App.go('recipe/${rid}')">${rimg(r, 'xs')}<span class="grow small">${esc(r.name)}</span><span class="link">Xem cách nấu ›</span></div>`; }).join('')}</div>` : ''}
         <div class="card small"><div class="row between"><span>Thanh toán</span><span class="row gap">${payLogo(o.pay.method)} <span class="status ${o.pay.status}">${PAY_STATUS[o.pay.status]}</span></span></div><div class="row between mt"><span>Tổng tiền</span><b>${fmt(o.total)}</b></div>${o.vat ? `<div class="row between mt"><span>Hóa đơn VAT</span><span>${o.vat.sent ? 'Đã gửi ' + esc(o.vat.email) : 'Đang xử lý'}</span></div>` : ''}<div class="mt muted">📍 ${esc(o.address)}</div></div>
         ${o.returnReq ? `<div class="note-box mt"><b>Yêu cầu đổi trả</b><div class="small">${esc(o.returnReq.reason)}</div><span class="status ${o.returnReq.status === 'refunded' ? 'refunded' : o.returnReq.status === 'rejected' ? 'cancelled' : 'processing'}">${{ new: 'Đã gửi, chờ xử lý', processing: 'Đang xử lý', refunded: 'Đã hoàn tiền', rejected: 'Bị từ chối', approved: 'Đã duyệt' }[o.returnReq.status]}</span></div>` : ''}
@@ -1411,8 +1430,8 @@ const screens = {
         <div class="chips mt small">${tiers.map((x) => `<span class="tag ${x.name === t.name ? 'gold' : 'gray'}">${x.name} ${x.min}+</span>`).join('')}</div>
         <div class="chips mt">${[['hist', 'Lịch sử điểm'], ['redeem', 'Đổi điểm'], ['wallet', 'Ví voucher'], ['flash', '⚡ Flash Sale']].map(([k, l]) => `<button class="chip ${tab === k ? 'on' : ''}" onclick="S().loyTab='${k}';App.save();App.refresh()">${l}</button>`).join('')}</div>
         <div class="mt">${tab === 'hist' ? `<div class="card">${[...(c.pointsHist || []), ...(c.id === 'C001' ? S().pointsHist : [])].map((h) => `<div class="li"><div class="grow"><div class="t small">${esc(h.text)}</div><div class="s">${hm(h.t)}</div></div><b style="color:${h.pts > 0 ? 'var(--pri)' : 'var(--red)'}">${h.pts > 0 ? '+' : ''}${h.pts}</b></div>`).join('')}</div>`
-          : tab === 'redeem' ? [['voucher', 500, 'Voucher giảm 50.000đ', '🎟️'], ['KH05', 2500, 'Mật ong rừng 500g', '🍯'], ['KH07', 1800, 'Trà 100g', '🍵'], ['CS03', 650, 'Xà phòng dầu dừa', '🧼']].map(([k, cost, l, e]) => `<div class="card row gap"><span style="font-size:30px">${e}</span><div class="grow"><b class="small">${l}</b><div class="small muted">${cost} điểm</div></div><button class="btn xs" ${c.points < cost ? 'disabled' : ''} onclick="C.redeem('${k}',${cost},'${l}')">Đổi</button></div>`).join('')
-          : tab === 'wallet' ? DB.data.vouchers.filter((v) => v.active).map((v) => `<div class="card row gap"><span class="tag acc">${v.code}</span><div class="grow"><div class="small strong">${esc(v.name)}</div><div class="small muted">HSD ${dmy(v.expires)}${(new Date(v.expires) - Date.now()) / 864e5 < 3 ? ' · <span style="color:var(--red)">sắp hết hạn</span>' : ''}</div></div><button class="btn xs soft" onclick="S().voucher='${v.code}';App.save();App.toast('Đã chọn voucher, dùng khi thanh toán')">Dùng</button></div>`).join('')
+          : tab === 'redeem' ? [['voucher', 500, 'Voucher giảm 50.000đ'], ['KH05', 2500, 'Mật ong rừng 500g'], ['KH07', 1800, 'Trà 100g'], ['CS03', 650, 'Xà phòng dầu dừa']].filter(([k]) => k === 'voucher' || P(k)).map(([k, cost, l]) => `<div class="card row gift">${k === 'voucher' ? `<span class="ico">${icon('ticket')}</span>` : pimg(P(k), 'sm')}<div class="grow"><b>${l}</b><div class="small muted">${cost} điểm${k === 'voucher' ? ' · đơn từ ' + fmt(GIFT_VOUCHER_MIN) : ''}</div></div><button class="btn xs" ${c.points < cost ? 'disabled' : ''} onclick="C.redeem('${k}',${cost},'${l}')">${LANG === 'en' ? 'Redeem' : 'Đổi'}</button></div>`).join('')
+          : tab === 'wallet' ? myVouchers().map((v) => `<div class="card row gap"><span class="tag acc">${v.code}</span><div class="grow"><div class="small strong">${esc(v.name)}</div><div class="small muted">HSD ${dmy(v.expires)}${(new Date(v.expires) - Date.now()) / 864e5 < 3 ? ' · <span style="color:var(--red)">sắp hết hạn</span>' : ''}</div></div><button class="btn xs soft" onclick="S().voucher='${v.code}';App.save();App.toast('Đã chọn voucher, dùng khi thanh toán')">Dùng</button></div>`).join('')
           : `<div class="note-box row between"><span>⚡ Flash Sale ${DB.data.flash.start}–${DB.data.flash.end}</span><b class="countdown" data-end="${new Date().setHours(...DB.data.flash.end.split(':').map(Number), 0, 0)}">--:--</b></div><p class="small muted">Hàng tươi giảm giá trong ngày, giúp Organica hạn chế hàng tồn dễ hỏng.</p><div class="pgrid">${DB.data.flash.items.map((f) => pcard(P(f.sku))).join('')}</div>`}</div>`;
     },
   },
@@ -1425,7 +1444,7 @@ const screens = {
       DB.data.orders.filter((o) => o.customer === st.user && !o.cancelled).forEach((o) => o.deliveries.filter((d) => ['pending', 'packing', 'shipping'].includes(d.status)).forEach((d) => list.push(['delivery', '🚚', `Đợt ${d.no} của đơn ${o.id}: ${ORDER_STATUS[d.status]}`, `Giao ${dmy(d.date)}, ${d.slot}. Bạn sẽ được nhắc trước 1 giờ.`, dmy(d.date)])));
       DB.data.orders.filter((o) => o.customer === st.user && o.deliveries.some((d) => d.status === 'delivered')).slice(0, 2).forEach((o) => { const p = o.items.map((i) => P(i.sku)).filter((x) => x.perish).sort((a, b) => a.exp - b.exp)[0]; if (p) list.push(['expiry', '⏳', `${p.name} nên dùng trong ${p.exp} ngày`, `Mua trong đơn ${o.id}. Gợi ý: ${DB.data.recipes.find((r) => r.ing.some((i) => i.sku === p.sku))?.name || 'nấu ngay hôm nay'}.`, 'Hôm nay']); });
       DB.data.products.filter((p) => p.tags.includes('season')).slice(0, 1).forEach((p) => list.push(['season', '🍂', `Vừa thu hoạch: ${p.name}`, `Từ ${p.origin}.`, 'Hôm qua']));
-      DB.data.vouchers.filter((v) => (new Date(v.expires) - Date.now()) / 864e5 < 3).forEach((v) => list.push(['voucher', '🎟️', `Voucher ${v.code} sắp hết hạn`, v.name + ' · HSD ' + dmy(v.expires), 'Hôm nay']));
+      myVouchers().filter((v) => (new Date(v.expires) - Date.now()) / 864e5 < 3).forEach((v) => list.push(['voucher', '🎟️', `Voucher ${v.code} sắp hết hạn`, v.name + ' · HSD ' + dmy(v.expires), 'Hôm nay']));
       const names = { weekly: 'Nhắc lên thực đơn tuần', delivery: 'Trạng thái đơn & nhắc giao hàng', expiry: 'Nhắc hạn dùng thực phẩm tươi', season: 'Sản phẩm theo mùa', voucher: 'Voucher sắp hết hạn', promo: 'Khuyến mãi từ Organica' };
       return `${list.filter((n) => prefs[n[0]] !== false).map(([k, e, t, b, time]) => `<div class="card row gap" style="align-items:flex-start"><span style="font-size:24px">${e}</span><div class="grow"><b class="small">${esc(t)}</b><div class="small muted">${esc(b)}</div><div class="small muted" style="font-size:11px">${esc(time)}</div></div></div>`).join('')}
         <div class="sec-title"><h3>Cài đặt thông báo</h3></div><div class="card">${Object.entries(names).map(([k, l]) => `<div class="li"><span class="grow small">${l}</span><label class="switch"><input type="checkbox" ${prefs[k] !== false ? 'checked' : ''} onchange="S().notifPrefs['${k}']=this.checked;App.save();App.refresh()"><span></span></label></div>`).join('')}</div>`;

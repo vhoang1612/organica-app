@@ -17,7 +17,7 @@ python -m http.server 8000
 
 rồi mở `http://localhost:3000` (hoặc `http://localhost:8000`).
 
-Các file JS/CSS được gắn `?v=28` trong 3 file HTML để trình duyệt không dùng bản cũ đã lưu. Khi sửa JS hoặc CSS, tăng số này (ví dụ `?v=29`) ở cả 3 file HTML.
+Các file JS/CSS được gắn `?v=29` trong 3 file HTML để trình duyệt không dùng bản cũ đã lưu. Khi sửa JS hoặc CSS, tăng số này (ví dụ `?v=30`) ở cả 3 file HTML.
 
 ## Tài khoản thử
 
@@ -75,6 +75,7 @@ Hai nút **Organica News** (`blogs/news`) và **Nutrition Blogs** (`blogs/an-huu
 node tests/check-data.js
 node tests/check-chatbot.js
 node tests/check-points.js
+node tests/check-gifts.js
 ```
 
 ## Tiếng Việt / English

@@ -48,6 +48,7 @@ function pimg(p, cls = '') {
 // Ảnh món ăn: file assets/recipes/<mã món>.jpg, không có thì hiện emoji.
 const rimg = (r, cls = '') => `<div class="pimg ${cls}"><span>${r.emoji}</span><img src="assets/recipes/${r.id}.jpg" alt="" loading="lazy" onerror="this.remove()"></div>`;
 
+const GIFT_BACK = 'Trả lại điểm món quà bỏ khỏi giỏ';
 const DB = {
   KEY: 'organica_db',
   data: null,
@@ -71,6 +72,8 @@ const DB = {
     this.data = d && d.version === SEED.version ? d : structuredClone(SEED);
     // Đã bỏ phương thức Napas: đơn cũ lưu trong trình duyệt chuyển sang thẻ để không lỗi khi hiển thị.
     [...this.data.orders.map((o) => o.pay), ...(this.data.failedTx || [])].forEach((x) => { if (x.method === 'napas') x.method = 'card'; });
+    // Voucher đổi điểm trước đây chưa lưu người đổi: tìm lại theo lịch sử điểm.
+    this.data.vouchers.forEach((v) => { if (/^DOI\d{5}$/.test(v.code) && !v.owner) v.owner = this.data.customers.find((c) => c.pointsHist?.some((h) => h.text === 'Đổi ' + v.name))?.id; });
     return this.data;
   },
   save() {
@@ -103,8 +106,13 @@ const DB = {
     o.pointsUndone = true;
     const c = this.customer(o.customer); const earned = o.earn ?? Math.floor(o.total / this.data.membership.perAmount); // đơn cũ chưa lưu earn
     this.addPoints(c, o.pointsUsed || 0, `Hoàn điểm đã dùng cho đơn ${o.id}`, 0);
+    this.refundGifts(o.gifts, `Hoàn điểm đổi quà của đơn ${o.id}`);
     this.addPoints(c, -earned, `Thu lại điểm đơn ${o.id} đã hủy`, -earned);
   },
+  // Món đổi bằng điểm: gifts là danh sách { cost, by }, mỗi món một phần tử, by là khách đã trả điểm.
+  refundGifts(gifts, text) { (gifts || []).forEach((g) => this.addPoints(this.customer(g.by), g.cost, text, 0)); },
+  // Tiền của một dòng hàng trong giỏ hoặc trong đơn, món đổi điểm (free) không tính tiền.
+  lineTotal(i) { return (i.qty - (i.free || 0)) * i.price; },
   flashPrice(p) { const f = this.data.flash.items.find((i) => i.sku === p.sku); return f ? Math.round(p.price * (1 - f.pct / 100) / 1000) * 1000 : null; },
 };
 
@@ -124,6 +132,7 @@ const ICON = {
   calendar: '<rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M3 10h18M8 2.5v4M16 2.5v4"/>',
   bolt: '<path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12z"/>',
   chat: '<path d="M21 11.5a8 8 0 0 1-8 8c-1.4 0-2.7-.3-3.8-.9L4 20l1.4-4.6A8 8 0 1 1 21 11.5z"/><path d="M9 10h8M9 13.5h5"/>',
+  ticket: '<path d="M3 8.5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2V10a2 2 0 0 0 0 4v1.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V14a2 2 0 0 0 0-4z"/><path d="M14.5 6.5v2M14.5 11v2M14.5 15.5v2"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
 };
 const icon = (n, cls = '') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
@@ -138,7 +147,7 @@ const App = {
     try { saved = JSON.parse(localStorage.getItem(cfg.key) || '{}'); } catch (e) { /* bỏ qua */ }
     this.state = Object.assign(structuredClone(cfg.defaults), saved);
     DB.load();
-    if (this.state.cart) Object.keys(this.state.cart).forEach((sku) => { if (!DB.product(sku)) delete this.state.cart[sku]; }); // sản phẩm đã bị xóa khỏi cửa hàng
+    if (this.state.cart) Object.keys(this.state.cart).forEach((sku) => { if (DB.product(sku)) return; DB.refundGifts(this.state.cart[sku].gifts, GIFT_BACK); DB.save(); delete this.state.cart[sku]; this.save(); }); // sản phẩm đã bị xóa khỏi cửa hàng
     window.addEventListener('hashchange', () => { this.close(); this.render(); });
     window.addEventListener('storage', (e) => { if (e.key === DB.KEY) this.sync(); });
     $('#desc-fab').onclick = () => document.body.classList.toggle('show-desc');
