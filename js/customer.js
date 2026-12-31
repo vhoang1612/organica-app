@@ -1020,7 +1020,6 @@ const screens = {
     header: false, tabs: false, desc: 'c1',
     render: () => `<div class="welcome">
       <img class="brand-logo" src="assets/brand/logo.png" alt="Organica">
-      <div class="hero-emo">🥬🍅🥕</div>
       <h2>Ăn sạch dễ hơn mỗi tuần</h2>
       <p class="tagline">Lên thực đơn với AI, mua đúng lượng cần dùng, giao tươi theo lịch nấu của bạn.</p>
       <div class="col"><button class="btn" onclick="App.go('login')">Đăng nhập</button><button class="btn ghost" onclick="App.go('register')">Tạo tài khoản</button></div>
