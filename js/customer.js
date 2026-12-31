@@ -19,7 +19,7 @@ function pcard(p) {
   return `<div class="pcard" onclick="App.go('product/${p.sku}')">${tag}${pimg(p)}<div class="name">${esc(p.name)}</div><div class="small muted">${p.pack}${p.unit === 'g' || p.unit === 'ml' ? p.unit : ' ' + p.unit} · ${esc(p.label)}</div><div><span class="price">${fmt(unitPrice(p))}</span>${fp ? `<span class="strike">${fmt(p.price)}</span>` : ''}</div><button class="add" onclick="event.stopPropagation();C.add('${p.sku}')" aria-label="Thêm ${esc(p.name)} vào giỏ">+</button></div>`;
 }
 function rcard(r, extra = '') {
-  return `<div class="meal" onclick="App.go('recipe/${r.id}')">${rimg(r, 'xs')}<div class="grow"><div class="nm">${esc(r.name)}</div><div class="small muted">⏱ ${r.time} phút · ${r.kcal} kcal · ${r.diets.map((d) => DIET[d]).slice(0, 2).join(', ')}</div>${extra}</div><span class="chev">›</span></div>`;
+  return `<div class="meal" onclick="App.go('recipe/${r.id}')">${rimg(r, 'xs')}<div class="grow"><div class="nm">${esc(r.name)}</div><div class="small muted">${icon('clock', 'i')} ${r.time} phút · ${r.kcal} kcal · ${r.diets.map((d) => DIET[d]).slice(0, 2).join(', ')}</div>${extra}</div><span class="chev">›</span></div>`;
 }
 
 // ===== "AI" gợi ý thực đơn: bộ chấm điểm chạy trong trình duyệt =====
@@ -897,11 +897,11 @@ const C = {
       <div class="row gap mt2 sheet-foot"><button class="btn ghost grow" onclick="C.clearFilters()">Xóa bộ lọc</button><button class="btn grow" onclick="App.close()">Xem ${n} sản phẩm</button></div>`);
   },
   voice() {
-    App.modal('<div class="center"><div class="faceid" style="border-radius:50%">🎙️</div><p>Đang nghe... Hãy nói tên sản phẩm</p></div>');
+    App.modal(`<div class="center"><div class="faceid" style="border-radius:50%">${icon('mic')}</div><p>Đang nghe... Hãy nói tên sản phẩm</p></div>`);
     setTimeout(() => { App.close(); S().q = 'cà chua'; App.save(); App.go('search'); App.toast('Đã nhận: "cà chua"'); }, 1600);
   },
   scan() {
-    App.modal('<div class="center"><div style="width:220px;height:150px;margin:10px auto;border:3px solid var(--pri);border-radius:16px;display:grid;place-items:center;font-size:48px;position:relative;overflow:hidden">▥<i style="position:absolute;left:0;right:0;height:3px;background:var(--acc);animation:scan 1s infinite alternate"></i></div><style>@keyframes scan{from{top:10%}to{top:90%}}</style><p>Đưa mã vạch / QR vào khung</p></div>');
+    App.modal(`<div class="center"><div style="color:var(--pri);width:220px;height:150px;margin:10px auto;border:3px solid var(--pri);border-radius:16px;display:grid;place-items:center;font-size:48px;position:relative;overflow:hidden"><span style="width:84px">${icon('scan')}</span><i style="position:absolute;left:0;right:0;height:3px;background:var(--acc);animation:scan 1s infinite alternate"></i></div><style>@keyframes scan{from{top:10%}to{top:90%}}</style><p>Đưa mã vạch / QR vào khung</p></div>`);
     setTimeout(() => { App.close(); App.go('product/RAU05'); App.toast('Đã quét: Bí đỏ hồ lô'); }, 1700);
   },
 
@@ -988,8 +988,8 @@ const FLOW = [
 
 // ===== Blog organica.vn =====
 // organica.vn không cho nhúng cả trang (CSP frame-ancestors 'self') nhưng cho đọc nguồn Atom từ web khác, nên app tự dựng danh sách và trang đọc.
-const makeBlog = (id, title, emoji) => ({
-  id, title, emoji,
+const makeBlog = (id, title, ic) => ({
+  id, title, ic,
   URL: 'https://organica.vn/blogs/' + id,
   posts: null, // 50 bài mới nhất, tải một lần mỗi lần mở app
   failed: false,
@@ -1028,7 +1028,7 @@ const makeBlog = (id, title, emoji) => ({
     .d{color:#667066;font-size:12px;margin-bottom:12px}img{height:auto!important;border-radius:12px}table{display:block;overflow-x:auto;border-collapse:collapse}td{border:1px solid #ddd;padding:6px}a{color:#2c7a3f}</style></head>
     <body><h1 class="t">${esc(p.title)}</h1><div class="d">${p.date}</div>${p.html}</body></html>`,
 });
-const BLOGS = { news: makeBlog('news', 'Organica News', '📰'), 'an-huu-co': makeBlog('an-huu-co', 'Nutrition Blogs', '🥗') };
+const BLOGS = { news: makeBlog('news', 'Organica News', 'news'), 'an-huu-co': makeBlog('an-huu-co', 'Nutrition Blogs', 'bowl') };
 const blogOf = (id) => BLOGS[id] || BLOGS.news;
 
 // ===== Các màn hình =====
@@ -1107,23 +1107,23 @@ const screens = {
       const bought = [...new Set(d.orders.filter((o) => o.customer === S().user).flatMap((o) => o.items.map((i) => i.sku)))].slice(0, 8);
       const forFamily = d.recipes.filter((r) => r.diets.includes(pf.diet) && AI.allowed(r, { avoidA: pf.allergies, avoidP: [], diet: pf.diet })).slice(0, 6);
       AI.syncPlan(); const plan = S().plan;
-      return `<div class="row between" style="padding-top:8px">${c ? `<button class="card member-card" onclick="C.memberCode()"><span class="row gap">${barcodeSvg(c.phone)}<span class="lv"><b>Hạng ${DB.tier(c.lifetime).name}</b><span>${c.points.toLocaleString('vi-VN')} điểm</span></span></span><span class="row between"><span class="hi"><span>Xin chào</span> <b>${esc(c.name.split(' ').pop())} 👋</b></span><span class="link">Phóng to ›</span></span></button>` : '<div><div class="small muted">Xin chào, khách</div><b style="font-size:19px">Organica 🌱</b></div>'}<div class="row gap"><button class="ic" onclick="App.go('notifications')" aria-label="Thông báo">${icon('bell')}</button></div></div>
-      <div class="search mt" onclick="App.go('search')">${icon('search')}<input placeholder="Tìm trong 1.000+ sản phẩm hữu cơ" readonly><button class="ic" onclick="event.stopPropagation();C.voice()" aria-label="Tìm bằng giọng nói">🎙️</button><button class="ic" onclick="event.stopPropagation();C.scan()" aria-label="Quét mã">▥</button></div>
+      return `<div class="row between" style="padding-top:8px">${c ? `<button class="card member-card" onclick="C.memberCode()"><span class="row gap">${barcodeSvg(c.phone)}<span class="lv"><b>Hạng ${DB.tier(c.lifetime).name}</b><span>${c.points.toLocaleString('vi-VN')} điểm</span></span></span><span class="row between"><span class="hi"><span>Xin chào</span> <b>${esc(c.name.split(' ').pop())}</b></span><span class="link">Phóng to ›</span></span></button>` : '<div><div class="small muted">Xin chào, khách</div><b style="font-size:19px">Organica</b></div>'}<div class="row gap"><button class="ic" onclick="App.go('notifications')" aria-label="Thông báo">${icon('bell')}</button></div></div>
+      <div class="search mt" onclick="App.go('search')">${icon('search')}<input placeholder="Tìm trong 1.000+ sản phẩm hữu cơ" readonly><button class="ic" onclick="event.stopPropagation();C.voice()" aria-label="Tìm bằng giọng nói">${icon('mic')}</button><button class="ic" onclick="event.stopPropagation();C.scan()" aria-label="Quét mã">${icon('scan')}</button></div>
       <div class="banners mt">${d.banners.filter((b) => b.active).map((b) => `<div class="banner${b.img ? ' pic' : ''}" style="background:${b.color}" onclick="App.go('${b.skus ? 'banner/' + b.id : 'search'}')">${b.img ? `<img src="${esc(b.img)}" alt="${esc(b.title)}">` : `<div class="grow"><h3>${esc(b.title)}</h3><p>${esc(b.sub)}</p></div><span class="big">${b.emoji}</span>`}</div>`).join('')}</div>
       <div class="cta mt" onclick="App.go('ai')"><span class="ico">${icon('spark')}</span><div class="grow"><b>Lên thực đơn tuần này</b><span>AI gợi ý theo hồ sơ gia đình và đồ có sẵn trong tủ</span></div><span class="chev">›</span></div>
       ${plan ? `<div class="card tap mt row gap" onclick="App.go('today')"><span class="ico">${icon('chef')}</span><div class="grow"><b>Hôm nay nấu gì?</b><div class="small muted">${plan.items.filter((i) => i.day === 0).map((i) => DB.recipe(i.rid).name).join(' · ')}</div></div><span class="chev">›</span></div>` : ''}
       <div class="sec-title"><h3>Danh mục</h3></div>
       <div class="cats hscroll">${Object.entries(CAT).map(([k, v]) => `<button onclick="App.go('category/${k}')"><span>${{ veg: '🥬', meat: '🥩', dry: '🌾', care: '🧴' }[k]}<img src="assets/categories/${k}.jpg" alt="" onerror="this.remove()"></span>${v}</button>`).join('')}</div>
-      <div class="sec-title"><h3>⚡ Flash Sale hàng tươi</h3><span class="small">Kết thúc sau <b class="countdown" data-end="${new Date().setHours(22, 0, 0, 0)}">--:--</b></span></div>
+      <div class="sec-title"><h3><span class="ico xs hot">${icon('bolt')}</span>Flash Sale hàng tươi</h3><span class="ends"><span>Kết thúc sau</span><b class="countdown" data-end="${new Date().setHours(22, 0, 0, 0)}">--:--</b></span></div>
       <div class="hscroll">${d.flash.items.map((f) => pcard(P(f.sku))).join('')}</div>
-      <div class="sec-title"><h3>🍂 Theo mùa</h3><a onclick="App.go('category/veg')">Xem tất cả</a></div>
+      <div class="sec-title"><h3><span class="ico xs">${icon('leaf')}</span>Theo mùa</h3><a onclick="App.go('category/veg')">Xem tất cả</a></div>
       <div class="hscroll">${d.products.filter((p) => p.tags.includes('season')).map(pcard).join('')}</div>
-      <div class="sec-title"><h3>✈️ Hàng mới nhập</h3></div>
+      <div class="sec-title"><h3><span class="ico xs">${icon('plane')}</span>Hàng mới nhập</h3></div>
       <div class="hscroll">${d.products.filter((p) => p.tags.includes('new')).map(pcard).join('')}</div>
       ${bought.length ? `<div class="sec-title"><h3>Mua lại</h3><a onclick="App.go('orders')">Đơn hàng</a></div><div class="hscroll">${bought.map((s) => pcard(P(s))).join('')}</div>` : ''}
       <div class="sec-title"><h3>Hợp với gia đình bạn · ${DIET[pf.diet]}</h3><a onclick="App.go('recipes')">Công thức</a></div>
       ${forFamily.slice(0, 3).map((r) => rcard(r)).join('')}
-      <div class="blogs mt">${Object.values(BLOGS).map((b) => `<button class="card" onclick="App.go('blog/${b.id}')"><span>${b.emoji}</span>${b.title}</button>`).join('')}</div>`;
+      <div class="blogs mt">${Object.values(BLOGS).map((b) => `<button class="card" onclick="App.go('blog/${b.id}')"><span class="ico">${icon(b.ic)}</span>${b.title}</button>`).join('')}</div>`;
     },
   },
   category: {
@@ -1273,7 +1273,7 @@ const screens = {
       return `<div class="row between"><span class="small muted">${list.length} sản phẩm</span><button class="btn sm ${nf ? '' : 'ghost'}" onclick="C.openFilters()">⚙️ Bộ lọc${nf ? ` (${nf})` : ''}</button></div><div class="pgrid mt">${list.map(pcard).join('')}</div>`;
     },
     render() {
-      return `<div class="search">${icon('search')}<input id="sr-in" placeholder="Rau, thịt, gia vị, mỹ phẩm..." value="${esc(S().q)}" oninput="C.searchInput(this.value)"><button class="clear" onclick="C.clearSearch()" aria-label="Xóa nội dung tìm kiếm">✕</button><button class="ic" onclick="C.voice()" aria-label="Tìm bằng giọng nói">🎙️</button><button class="ic" onclick="C.scan()" aria-label="Quét mã vạch">▥</button></div>
+      return `<div class="search">${icon('search')}<input id="sr-in" placeholder="Rau, thịt, gia vị, mỹ phẩm..." value="${esc(S().q)}" oninput="C.searchInput(this.value)"><button class="clear" onclick="C.clearSearch()" aria-label="Xóa nội dung tìm kiếm">✕</button><button class="ic" onclick="C.voice()" aria-label="Tìm bằng giọng nói">${icon('mic')}</button><button class="ic" onclick="C.scan()" aria-label="Quét mã vạch">${icon('scan')}</button></div>
         <div id="sr-suggest" class="mt">${this.suggest()}</div>
         <div id="sr-results" class="mt">${this.results()}</div>`;
     },
