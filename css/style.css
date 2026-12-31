@@ -65,9 +65,10 @@ h1, h2, h3, h4 { margin: 0; line-height: 1.25; }
 .hdr .back ~ h1 { text-align: center; font-size: 18px; }
 .hdr .back ~ .hdr-act { min-width: 40px; justify-content: flex-end; }
 .ic { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--card); display: grid; place-items: center; font-size: 18px; box-shadow: var(--shadow); flex: none; position: relative; }
+.ic svg { width: 22px; height: 22px; }
 .ic.back { font-size: 26px; line-height: 1; padding-bottom: 3px; }
 .ic .badge { top: -3px; right: -3px; }
-.body { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 4px 16px 24px; scrollbar-width: none; }
+.body { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 4px 16px 40px; scrollbar-width: none; }
 .body::-webkit-scrollbar { display: none; }
 .body.flush { padding: 0; }
 .blogs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -200,6 +201,8 @@ select.input { padding-left: 10px; padding-right: 4px; }
 .cta .chev { color: inherit; }
 .ico { width: 44px; height: 44px; border-radius: 14px; background: var(--pri-l); color: var(--pri); display: grid; place-items: center; flex: none; }
 .ico svg { width: 24px; height: 24px; }
+.ico.big { width: 84px; height: 84px; border-radius: 26px; margin: 0 auto; } .ico.big svg { width: 42px; height: 42px; }
+svg.i { width: 18px; height: 18px; flex: none; vertical-align: -4px; }
 .cta .ico { background: #fff; color: var(--on); }
 .cats button { width: 100px; flex: none; border: 0; background: var(--card); border-radius: 20px; padding: 12px 6px; box-shadow: var(--shadow); font-size: 11.5px; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 6px; line-height: 1.25; }
 .cats button span { font-size: 26px; position: relative; width: 64px; height: 64px; display: grid; place-items: center; }
@@ -230,10 +233,10 @@ select.input { padding-left: 10px; padding-right: 4px; }
 .meal { display: flex; align-items: center; gap: 10px; background: var(--card); border-radius: 20px; padding: 10px; box-shadow: var(--shadow); margin-bottom: 6px; cursor: pointer; }
 .meal .lbl { font-size: 11px; color: var(--muted); font-weight: 600; }
 .meal .nm { font-weight: 700; font-size: 13.5px; }
-.meal .swap { border: 0; background: var(--pri-l); color: var(--pri); border-radius: 50%; width: 36px; height: 36px; font-size: 15px; flex: none; }
+.meal .swap { border: 0; background: var(--pri-l); color: var(--pri); border-radius: 50%; width: 36px; height: 36px; display: grid; place-items: center; flex: none; }
 .note-box { background: var(--pri-l); border-radius: 20px; padding: 12px 14px; font-size: 13px; }
 .note-box ul { margin: 6px 0 0; padding-left: 18px; }
-.sticky-foot { position: sticky; bottom: -24px; margin: 16px -16px -24px; padding: 12px 16px 34px; background: linear-gradient(transparent, var(--bg) 25%); }
+.sticky-foot { position: sticky; bottom: -40px; margin: 16px -16px -40px; padding: 12px 16px 34px; background: linear-gradient(transparent, var(--bg) 25%); }
 .flush .sticky-foot { bottom: 0; }
 .cook-step { overflow-wrap: break-word; font-size: 22px; font-weight: 600; line-height: 1.4; margin: 20px 0; }
 .progress { height: 6px; background: var(--line); border-radius: 6px; overflow: hidden; }
