@@ -703,7 +703,7 @@ const C = {
     if (C.pay?.step === 'done') return;
     const d = C.draft(); const c = me(); const st = S();
     const id = C.pay.code; C.pay.step = 'done';
-    C.qrUntil = payStatus === 'paid' ? Date.now() + 6000 : 0; // COD chưa thu tiền nên không có mã QR
+    C.qrUntil = payStatus === 'paid' ? Date.now() + 5500 : 0; // COD không có mã QR; C.tick chạy mỗi giây nên mã tắt sau 5,5–6,5 giây
     const groups = st.delivery.list.map((x, i) => { const qty = {}; d.items.forEach((it) => { const q = C.alloc(it.sku)[i]; if (q) qty[it.sku] = q; }); return { no: i + 1, date: x.date, slot: x.slot, status: 'pending', cancelled: false, skus: Object.keys(qty), qty }; }).filter((g) => g.skus.length);
     const recipes = d.isMenu && st.plan ? [...new Set(st.plan.items.map((i) => i.rid))] : [];
     const order = {
@@ -1079,8 +1079,8 @@ const screens = {
       return `<div class="row between" style="padding-top:8px"><div><div class="small muted">Xin chào${c ? '' : ', khách'}</div><b style="font-size:19px">${c ? esc(c.name.split(' ').pop()) + ' 👋' : 'Organica 🌱'}</b></div><div class="row gap"><button class="ic" onclick="App.go('notifications')" aria-label="Thông báo">${icon('bell')}</button></div></div>
       <div class="search mt" onclick="App.go('search')">${icon('search')}<input placeholder="Tìm trong 1.000+ sản phẩm hữu cơ" readonly><button class="ic" onclick="event.stopPropagation();C.voice()" aria-label="Tìm bằng giọng nói">🎙️</button><button class="ic" onclick="event.stopPropagation();C.scan()" aria-label="Quét mã">▥</button></div>
       <div class="banners mt">${d.banners.filter((b) => b.active).map((b) => `<div class="banner${b.img ? ' pic' : ''}" style="background:${b.color}" onclick="App.go('${b.skus ? 'banner/' + b.id : 'search'}')">${b.img ? `<img src="${esc(b.img)}" alt="${esc(b.title)}">` : `<div class="grow"><h3>${esc(b.title)}</h3><p>${esc(b.sub)}</p></div><span class="big">${b.emoji}</span>`}</div>`).join('')}</div>
-      <div class="cta mt" onclick="App.go('ai')"><span style="font-size:32px">🤖</span><div><b>Lên thực đơn tuần này</b><span>AI gợi ý theo hồ sơ gia đình và đồ có sẵn trong tủ</span></div><span class="go">→</span></div>
-      ${plan ? `<div class="card tap mt row gap" onclick="App.go('today')"><span style="font-size:26px">👩‍🍳</span><div class="grow"><b>Hôm nay nấu gì?</b><div class="small muted">${plan.items.filter((i) => i.day === 0).map((i) => DB.recipe(i.rid).name).join(' · ')}</div></div><span class="chev">›</span></div>` : ''}
+      <div class="cta mt" onclick="App.go('ai')"><span class="ico">${icon('spark')}</span><div class="grow"><b>Lên thực đơn tuần này</b><span>AI gợi ý theo hồ sơ gia đình và đồ có sẵn trong tủ</span></div><span class="chev">›</span></div>
+      ${plan ? `<div class="card tap mt row gap" onclick="App.go('today')"><span class="ico">${icon('chef')}</span><div class="grow"><b>Hôm nay nấu gì?</b><div class="small muted">${plan.items.filter((i) => i.day === 0).map((i) => DB.recipe(i.rid).name).join(' · ')}</div></div><span class="chev">›</span></div>` : ''}
       <div class="sec-title"><h3>Danh mục</h3></div>
       <div class="cats hscroll">${Object.entries(CAT).map(([k, v]) => `<button onclick="App.go('category/${k}')"><span>${{ veg: '🥬', meat: '🥩', dry: '🌾', care: '🧴' }[k]}<img src="assets/categories/${k}.jpg" alt="" onerror="this.remove()"></span>${v}</button>`).join('')}</div>
       <div class="sec-title"><h3>⚡ Flash Sale hàng tươi</h3><span class="small">Kết thúc sau <b class="countdown" data-end="${new Date().setHours(22, 0, 0, 0)}">--:--</b></span></div>
