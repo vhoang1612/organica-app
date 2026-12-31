@@ -163,7 +163,7 @@ const App = {
     const d = this.cfg.desc[key] || this.cfg.desc[this.cfg.flow[0].key];
     const flowKey = d.flow || key;
     $('#desc').innerHTML = `
-      <div class="desc-head"><span class="kicker">${this.cfg.roleLabel} · ${d.group}</span><h2>${d.title}</h2><p class="lead">${d.summary}</p></div>
+      <div class="desc-head"><span class="kicker">Mô tả chức năng</span><h2>${d.title}</h2><p class="lead">${d.summary}</p></div>
       <section><h3>Yêu cầu chức năng</h3><ul class="reqs">${d.reqs.map((r) => `<li>${r}</li>`).join('')}</ul></section>
       ${d.tryit ? `<section><h3>Thử ngay trên điện thoại</h3><ol class="tryit">${d.tryit.map((r) => `<li>${r}</li>`).join('')}</ol></section>` : ''}
       <section class="flow"><h3>Sơ đồ chức năng (${this.cfg.flowSource})</h3><div class="flow-grid">${this.cfg.flow.map((f) => `<button class="${f.key === flowKey ? 'on' : ''}" onclick="App.go('${f.route}');document.body.classList.remove('show-desc')"><b>${f.no}</b>${f.name}</button>`).join('')}</div></section>`;
