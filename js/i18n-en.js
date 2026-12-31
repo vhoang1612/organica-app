@@ -10,7 +10,7 @@ window.I18N_EN = {
   "Phân quyền theo vai trò, dashboard, sản phẩm và ảnh, kho FEFO, công thức, đơn hàng, đối soát, CRM, khuyến mãi, CSKH.": "Role-based access, dashboard, products and images, FEFO inventory, recipes, orders, reconciliation, CRM, promotions, customer care.",
   "Mở ứng dụng nhân viên →": "Open the staff app →",
   "Dữ liệu lưu trong trình duyệt. Đơn khách đặt sẽ hiện ngay bên giao diện nhân viên.": "Data is stored in your browser. Customer orders show up instantly in the staff interface.",
-  "Mô tả chức năng": "Feature description",
+  "Mô tả chức năng": "Functionality description",
   "Xem mô tả chức năng": "View feature description",
   "Organica – Ứng dụng khách hàng": "Organica – Customer app",
   "← Đổi vai trò": "← Switch role",
