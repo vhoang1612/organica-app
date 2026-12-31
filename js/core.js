@@ -90,6 +90,21 @@ const DB = {
     return ds.includes('shipping') ? 'shipping' : 'packing';
   },
   tier(lifetime) { return [...this.data.membership.tiers].reverse().find((t) => lifetime >= t.min); },
+  // Mọi thay đổi điểm đi qua đây để số dư, hạng và lịch sử luôn khớp. lifetime là phần tính vào hạng.
+  addPoints(c, pts, text, lifetime = Math.max(0, pts)) {
+    if (!c || !pts) return;
+    const before = c.points;
+    c.points = Math.max(0, before + pts); c.lifetime = Math.max(0, c.lifetime + lifetime);
+    (c.pointsHist ||= []).unshift({ t: new Date().toISOString(), text, pts: c.points - before });
+  },
+  // Đơn bị hủy: trả điểm đã dùng, thu lại điểm đã cộng (chỉ một lần cho mỗi đơn).
+  undoPoints(o) {
+    if (o.pointsUndone) return;
+    o.pointsUndone = true;
+    const c = this.customer(o.customer); const earned = o.earn ?? Math.floor(o.total / this.data.membership.perAmount); // đơn cũ chưa lưu earn
+    this.addPoints(c, o.pointsUsed || 0, `Hoàn điểm đã dùng cho đơn ${o.id}`, 0);
+    this.addPoints(c, -earned, `Thu lại điểm đơn ${o.id} đã hủy`, -earned);
+  },
   flashPrice(p) { const f = this.data.flash.items.find((i) => i.sku === p.sku); return f ? Math.round(p.price * (1 - f.pct / 100) / 1000) * 1000 : null; },
 };
 
@@ -125,7 +140,7 @@ const App = {
     DB.load();
     if (this.state.cart) Object.keys(this.state.cart).forEach((sku) => { if (!DB.product(sku)) delete this.state.cart[sku]; }); // sản phẩm đã bị xóa khỏi cửa hàng
     window.addEventListener('hashchange', () => { this.close(); this.render(); });
-    window.addEventListener('storage', (e) => { if (e.key === DB.KEY && !document.activeElement?.matches('input, textarea')) this.render(true); }); // đang gõ thì không vẽ lại kẻo mất chữ
+    window.addEventListener('storage', (e) => { if (e.key === DB.KEY) this.sync(); });
     $('#desc-fab').onclick = () => document.body.classList.toggle('show-desc');
     this.render();
     setInterval(() => document.querySelectorAll('[data-clock]').forEach((el) => (el.textContent = new Date().toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }))), 10000);
@@ -138,6 +153,18 @@ const App = {
     return { name: name || this.cfg.start(), params };
   },
   refresh() { this.render(true); },
+  // Tab khác vừa đổi dữ liệu. Đang gõ thì chỉ thay các phần [data-live] (điểm, hạng), không vẽ lại cả trang kẻo mất chữ.
+  sync() {
+    if (document.activeElement?.matches('input, textarea')) {
+      DB.load();
+      const t = document.createElement('template');
+      t.innerHTML = this.bodyHtml(this.current.sc, this.current.params);
+      const fresh = t.content.querySelectorAll('[data-live]');
+      document.querySelectorAll('#screen [data-live]').forEach((el, i) => { if (fresh[i]) el.innerHTML = fresh[i].innerHTML; });
+    } else this.render(true);
+    this.cfg.onSync?.(); // phần nằm trong cửa sổ đang mở
+  },
+  bodyHtml(sc, params) { return sc.member && !this.cfg.isMember() ? this.cfg.lockHtml(sc.member) : sc.render(...params); },
   render(keepScroll) {
     DB.load();
     const { name, params } = this.parse();
@@ -150,7 +177,7 @@ const App = {
     const title = typeof sc.title === 'function' ? sc.title(...params) : sc.title;
     $('#screen').innerHTML =
       (sc.header === false ? '' : `<header class="hdr">${sc.back ? '<button class="ic back" onclick="App.back()" aria-label="Quay lại">‹</button>' : ''}<h1>${title}</h1><div class="hdr-act">${sc.actions ? sc.actions(...params) : ''}</div></header>`) +
-      `<div class="body ${sc.cls || ''}">${sc.member && !this.cfg.isMember() ? this.cfg.lockHtml(sc.member) : sc.render(...params)}</div>`;
+      `<div class="body ${sc.cls || ''}">${this.bodyHtml(sc, params)}</div>`;
     $('#screen .body').scrollTop = top;
     const showTabs = sc.tabs !== false;
     $('#tabbar').hidden = !showTabs;

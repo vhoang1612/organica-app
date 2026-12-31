@@ -709,17 +709,16 @@ const C = {
     const order = {
       id, customer: st.user, name: c.name, phone: c.phone, address: st.addresses[0].text, created: new Date().toISOString(),
       items: d.items.map(({ sku, qty, price }) => ({ sku, qty, price })), recipes, type: d.isMenu ? 'menu' : 'single',
-      subtotal: d.subtotal, ship: d.ship, discount: d.discount + d.pointsValue, voucher: d.voucher?.code || '', pointsUsed: d.pointsUsed, total: d.total, note: st.note,
+      subtotal: d.subtotal, ship: d.ship, discount: d.discount + d.pointsValue, voucher: d.voucher?.code || '', pointsUsed: d.pointsUsed, earn: d.earn, total: d.total, note: st.note,
       pay: { method: C.pay.method, status: payStatus, txn: C.pay.method.toUpperCase().slice(0, 2) + Date.now().toString().slice(-8), reconciled: false, gatewayAmount: d.total },
       vat: st.vat ? { ...st.vat, sent: false } : null, deliveries: groups.length ? groups : [{ no: 1, date: st.delivery.list[0].date, slot: st.delivery.list[0].slot, status: 'pending', cancelled: false }],
       rating: null, returnReq: null, cancelled: false, log: [],
     };
     DB.data.orders.unshift(order);
     d.items.forEach((it) => { const p = P(it.sku); p.stock = Math.max(0, p.stock - it.qty); });
-    c.points = c.points - d.pointsUsed + d.earn; c.lifetime += d.earn;
+    DB.addPoints(c, -d.pointsUsed, `Dùng điểm cho đơn ${id}`);
+    DB.addPoints(c, d.earn, `Đơn ${id}`);
     DB.save();
-    st.pointsHist.unshift({ t: new Date().toISOString(), text: `Đơn ${id}`, pts: d.earn });
-    if (d.pointsUsed) st.pointsHist.unshift({ t: new Date().toISOString(), text: `Dùng điểm cho đơn ${id}`, pts: -d.pointsUsed });
     st.cart = {}; st.voucher = ''; st.usePoints = false;
     App.save();
     App.go('result/' + id + '/ok');
@@ -734,7 +733,7 @@ const C = {
   // Mã vạch tích điểm phóng to để nhân viên quét ở quầy
   memberCode() {
     const c = me();
-    App.modal(`<div class="center"><h3>Mã vạch tích điểm</h3><div class="chips wrap mt" style="justify-content:center"><span class="tag gold">Hạng ${DB.tier(c.lifetime).name}</span><span class="tag">${c.points.toLocaleString('vi-VN')} điểm</span></div><div class="barcode-big">${barcodeSvg(c.phone)}<b>${c.phone.replace(/(\d{4})(\d{3})(\d{3})/, '$1 $2 $3')}</b></div><p class="small muted" style="padding:0 60px">Đưa mã này cho nhân viên quét khi thanh toán tại cửa hàng để tích điểm.</p><button class="btn mt" onclick="App.close();App.go('loyalty')">Thành viên & ưu đãi</button></div>`);
+    App.modal(`<div class="center"><h3>Mã vạch tích điểm</h3><div class="chips wrap mt" id="mc-level" style="justify-content:center">${levelTags(c)}</div><div class="barcode-big">${barcodeSvg(c.phone)}<b>${c.phone.replace(/(\d{4})(\d{3})(\d{3})/, '$1 $2 $3')}</b></div><p class="small muted" style="padding:0 60px">Đưa mã này cho nhân viên quét khi thanh toán tại cửa hàng để tích điểm.</p><button class="btn mt" onclick="App.close();App.go('loyalty')">Thành viên & ưu đãi</button></div>`);
   },
 
   // Thực đơn & AI
@@ -823,6 +822,7 @@ const C = {
       const o = DB.order(id); o.cancelled = true; o.deliveries.forEach((d) => (d.cancelled = true));
       if (o.pay.status === 'paid') o.pay.status = 'refunded';
       o.items.forEach((i) => (P(i.sku).stock += i.qty));
+      DB.undoPoints(o);
       DB.save(); App.toast('Đã hủy đơn'); App.refresh();
     }, 'Hủy đơn');
   },
@@ -833,6 +833,7 @@ const C = {
     if (!C._stars) { App.toast('Chọn số sao'); return; }
     const o = DB.order(id); o.rating = { stars: C._stars, text: $('#rate-text').value };
     DB.data.reviews.unshift({ id: 'V' + Date.now(), sku: null, customer: o.name, stars: C._stars, text: $('#rate-text').value || '(không có nội dung)', reply: '', hidden: false });
+    DB.addPoints(me(), 20, `Đánh giá đơn ${id}`);
     DB.save(); C._stars = 0; App.close(); App.toast('Cảm ơn bạn đã đánh giá! +20 điểm'); App.refresh();
   },
   async returnPhoto(input) {
@@ -854,12 +855,14 @@ const C = {
 
   // Thành viên
   redeem(kind, cost, label) {
-    const c = me(); if (c.points < cost) { App.toast('Bạn chưa đủ điểm'); return; }
+    const enough = () => me().points >= cost || (App.toast('Bạn chưa đủ điểm'), false);
+    if (!enough()) return;
     App.confirm(`Dùng ${cost} điểm để đổi ${label}?`, () => {
-      c.points -= cost;
+      if (!enough()) return; // điểm có thể vừa đổi ở tab khác trong lúc chờ xác nhận
+      DB.addPoints(me(), -cost, 'Đổi ' + label);
       if (kind === 'voucher') { const code = 'DOI' + Date.now().toString().slice(-5); DB.data.vouchers.push({ code, name: label, type: 'amount', value: 50000, max: 50000, min: 0, rule: 'all', active: true, expires: addDays(todayIso(), 30) }); }
       else C.add(kind, 1, true);
-      DB.save(); S().pointsHist.unshift({ t: new Date().toISOString(), text: 'Đổi ' + label, pts: -cost }); App.save();
+      DB.save(); App.save();
       App.toast('Đổi điểm thành công'); App.refresh();
     });
   },
@@ -923,6 +926,7 @@ setInterval(C.tick, 1000);
 // Mã QR minh họa (vẽ từ mã đơn, cố định cho mỗi đơn)
 // Mã vạch Code 128 bộ C (mỗi ký hiệu chứa 2 chữ số), máy quét ở quầy đọc được. Chuỗi phải có số chữ số chẵn, như SĐT 10 số.
 const C128 = '212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 2331112'.split(' ');
+const levelTags = (c) => `<span class="tag gold">Hạng ${DB.tier(c.lifetime).name}</span><span class="tag">${c.points.toLocaleString('vi-VN')} điểm</span>`;
 function barcodeSvg(digits) {
   const codes = [105, ...digits.match(/\d\d/g).map(Number)];
   codes.push(codes.reduce((sum, c, i) => sum + c * (i || 1), 0) % 103, 106);
@@ -1314,12 +1318,12 @@ const screens = {
       return `<div class="card"><div class="row between"><b>📍 Giao đến</b><a class="link" onclick="App.go('addresses')">Đổi</a></div><div class="small mt">${esc(c.name)} · ${esc(c.phone)}</div><div class="small muted">${esc(st.addresses[0].text)}</div></div>
         <div class="card"><b>🚚 ${st.delivery.k} đợt giao</b>${st.delivery.list.map((x, i) => `<div class="small muted">Đợt ${i + 1}: ${dmy(x.date)}, ${x.slot}</div>`).join('')}<div class="small mt">${d.items.length} sản phẩm · ${d.items.reduce((s, i) => s + i.qty, 0)} món hàng</div></div>
         <div class="card tap" onclick="C.pickVoucher()"><div class="row between"><b>🎟️ Voucher</b><span class="small">${d.voucher ? `<span class="tag acc">${d.voucher.code}</span>` : 'Chọn voucher ›'}</span></div>${d.vErr ? `<div class="err-msg mt">${d.vErr}</div>` : ''}</div>
-        <div class="card"><div class="row between"><div><b>⭐ Dùng điểm thưởng</b><div class="small muted">Bạn có ${c.points} điểm (1 điểm = ${fmt(DB.data.membership.redeemValue)})</div></div><label class="switch"><input type="checkbox" ${st.usePoints ? 'checked' : ''} onchange="C.saveCheckoutFields();S().usePoints=this.checked;App.save();App.refresh()"><span></span></label></div></div>
+        <div class="card"><div class="row between"><div><b>⭐ Dùng điểm thưởng</b><div class="small muted" data-live>Bạn có ${c.points} điểm (1 điểm = ${fmt(DB.data.membership.redeemValue)})</div></div><label class="switch"><input type="checkbox" ${st.usePoints ? 'checked' : ''} onchange="C.saveCheckoutFields();S().usePoints=this.checked;App.save();App.refresh()"><span></span></label></div></div>
         <div class="card"><div class="row between"><b>🧾 Xuất hóa đơn VAT</b><label class="switch"><input id="vat-on" type="checkbox" ${st.vat ? 'checked' : ''} onchange="C.saveCheckoutFields();App.refresh()"><span></span></label></div>${st.vat ? `<div class="mt"><input id="vat-co" class="input mb" placeholder="Tên công ty" value="${esc(st.vat.company)}"><input id="vat-tax" class="input mb" placeholder="Mã số thuế" inputmode="numeric" value="${esc(st.vat.tax)}"><input id="vat-mail" class="input" placeholder="Email nhận hóa đơn" value="${esc(st.vat.email)}"></div>` : ''}</div>
         <div class="sec-title"><h3>Phương thức thanh toán</h3></div>
         <div class="paylist">${Object.entries(PAY).filter(([k]) => k === 'cod' || DB.data.settings.integrations.some((g) => g.on && norm(g.name).includes(k === 'card' ? 'visa' : k))).map(([k, v]) => `<label class="${st.payMethod === k ? 'on' : ''}"><input type="radio" name="pm" ${st.payMethod === k ? 'checked' : ''} onchange="C.saveCheckoutFields();S().payMethod='${k}';App.save();App.refresh()"><span class="logo-box">${payLogo(k)}</span><span class="grow small strong">${v.name}</span></label>`).join('')}</div>
         <div class="field"><label>Ghi chú cho shipper</label><input id="co-note" class="input" value="${esc(st.note || '')}" placeholder="Ví dụ: gọi trước khi giao"></div>
-        <div class="card"><div class="row between small"><span>Tạm tính</span><span>${fmt(d.subtotal)}</span></div><div class="row between small mt"><span>Phí giao hàng</span><span>${fmt(d.ship)}</span></div>${d.discount ? `<div class="row between small mt"><span>Voucher</span><span style="color:var(--pri)">−${fmt(d.discount)}</span></div>` : ''}${d.pointsUsed ? `<div class="row between small mt"><span>Điểm (${d.pointsUsed})</span><span style="color:var(--pri)">−${fmt(d.pointsValue)}</span></div>` : ''}<div class="divider"></div><div class="row between"><b>Tổng thanh toán</b><b class="price" style="font-size:18px">${fmt(d.total)}</b></div><div class="small muted">Nhận ${d.earn} điểm thưởng${d.total >= DB.data.settings.otpLimit ? ' · Đơn từ ' + fmt(DB.data.settings.otpLimit) + ' cần xác thực OTP' : ''}</div></div>
+        <div class="card" data-live><div class="row between small"><span>Tạm tính</span><span>${fmt(d.subtotal)}</span></div><div class="row between small mt"><span>Phí giao hàng</span><span>${fmt(d.ship)}</span></div>${d.discount ? `<div class="row between small mt"><span>Voucher</span><span style="color:var(--pri)">−${fmt(d.discount)}</span></div>` : ''}${d.pointsUsed ? `<div class="row between small mt"><span>Điểm (${d.pointsUsed})</span><span style="color:var(--pri)">−${fmt(d.pointsValue)}</span></div>` : ''}<div class="divider"></div><div class="row between"><b>Tổng thanh toán</b><b class="price" style="font-size:18px">${fmt(d.total)}</b></div><div class="small muted">Nhận ${d.earn} điểm thưởng${d.total >= DB.data.settings.otpLimit ? ' · Đơn từ ' + fmt(DB.data.settings.otpLimit) + ' cần xác thực OTP' : ''}</div></div>
         <div class="sticky-foot"><button class="btn" onclick="C.startPay()">${st.payMethod === 'cod' ? 'Đặt hàng' : 'Thanh toán'} · ${fmt(d.total)}</button></div>`;
     },
   },
@@ -1415,7 +1419,7 @@ const screens = {
       return `<div class="banner" style="background:linear-gradient(135deg,${color},#1f2a20);cursor:default;flex-direction:column;align-items:stretch"><div class="row between"><b style="font-size:20px">Hạng ${t.name}</b><span>💎</span></div><div style="font-size:30px;font-weight:800">${c.points.toLocaleString('vi-VN')} điểm</div>${next ? `<div class="small">Còn ${next.min - c.lifetime} điểm tích lũy để lên ${next.name}</div><div class="progress" style="background:rgba(255,255,255,.25)"><i style="width:${((c.lifetime - t.min) / (next.min - t.min)) * 100}%;background:#fff"></i></div>` : '<div class="small">Bạn đang ở hạng cao nhất</div>'}</div>
         <div class="chips mt small">${tiers.map((x) => `<span class="tag ${x.name === t.name ? 'gold' : 'gray'}">${x.name} ${x.min}+</span>`).join('')}</div>
         <div class="chips mt">${[['hist', 'Lịch sử điểm'], ['redeem', 'Đổi điểm'], ['wallet', 'Ví voucher'], ['flash', '⚡ Flash Sale']].map(([k, l]) => `<button class="chip ${tab === k ? 'on' : ''}" onclick="S().loyTab='${k}';App.save();App.refresh()">${l}</button>`).join('')}</div>
-        <div class="mt">${tab === 'hist' ? `<div class="card">${S().pointsHist.map((h) => `<div class="li"><div class="grow"><div class="t small">${esc(h.text)}</div><div class="s">${hm(h.t)}</div></div><b style="color:${h.pts > 0 ? 'var(--pri)' : 'var(--red)'}">${h.pts > 0 ? '+' : ''}${h.pts}</b></div>`).join('')}</div>`
+        <div class="mt">${tab === 'hist' ? `<div class="card">${[...(c.pointsHist || []), ...(c.id === 'C001' ? S().pointsHist : [])].map((h) => `<div class="li"><div class="grow"><div class="t small">${esc(h.text)}</div><div class="s">${hm(h.t)}</div></div><b style="color:${h.pts > 0 ? 'var(--pri)' : 'var(--red)'}">${h.pts > 0 ? '+' : ''}${h.pts}</b></div>`).join('')}</div>`
           : tab === 'redeem' ? [['voucher', 500, 'Voucher giảm 50.000đ', '🎟️'], ['KH05', 2500, 'Mật ong rừng 500g', '🍯'], ['KH07', 1800, 'Trà 100g', '🍵'], ['CS03', 650, 'Xà phòng dầu dừa', '🧼']].map(([k, cost, l, e]) => `<div class="card row gap"><span style="font-size:30px">${e}</span><div class="grow"><b class="small">${l}</b><div class="small muted">${cost} điểm</div></div><button class="btn xs" ${c.points < cost ? 'disabled' : ''} onclick="C.redeem('${k}',${cost},'${l}')">Đổi</button></div>`).join('')
           : tab === 'wallet' ? DB.data.vouchers.filter((v) => v.active).map((v) => `<div class="card row gap"><span class="tag acc">${v.code}</span><div class="grow"><div class="small strong">${esc(v.name)}</div><div class="small muted">HSD ${dmy(v.expires)}${(new Date(v.expires) - Date.now()) / 864e5 < 3 ? ' · <span style="color:var(--red)">sắp hết hạn</span>' : ''}</div></div><button class="btn xs soft" onclick="S().voucher='${v.code}';App.save();App.toast('Đã chọn voucher, dùng khi thanh toán')">Dùng</button></div>`).join('')
           : `<div class="note-box row between"><span>⚡ Flash Sale ${DB.data.flash.start}–${DB.data.flash.end}</span><b class="countdown" data-end="${new Date().setHours(...DB.data.flash.end.split(':').map(Number), 0, 0)}">--:--</b></div><p class="small muted">Hàng tươi giảm giá trong ngày, giúp Organica hạn chế hàng tồn dễ hỏng.</p><div class="pgrid">${DB.data.flash.items.map((f) => pcard(P(f.sku))).join('')}</div>`}</div>`;
@@ -1511,6 +1515,7 @@ App.init({
   start: () => (S().user || S().guest ? 'home' : 'welcome'),
   guard: (name) => (!S().user && !S().guest && !OPEN.includes(name) ? 'welcome' : null),
   isMember: () => !!S().user,
+  onSync: () => { const el = $('#mc-level'); if (el && me()) el.innerHTML = levelTags(me()); },
   lockHtml: (what) => memberOnly(what === true ? 'sử dụng chức năng này' : what),
   screens,
   desc: DESC,
