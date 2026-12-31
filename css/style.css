@@ -304,9 +304,9 @@ svg.i { width: 18px; height: 18px; flex: none; vertical-align: -4px; }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 
 /* Đăng nhập */
-.welcome { min-height: 100%; display: flex; flex-direction: column; padding: 30px 6px 10px; }
-.welcome .hero-emo { font-size: 74px; text-align: center; margin: 20px 0 6px; }
-.welcome h2 { font-size: 28px; text-align: center; letter-spacing: -.02em; }
+.welcome { min-height: 100%; display: flex; flex-direction: column; padding: 56px 6px 10px; }
+.welcome h2, .welcome .tagline { text-wrap: balance; }
+.welcome h2 { font-size: 28px; margin-top: 32px; text-align: center; letter-spacing: -.02em; }
 .welcome .tagline { text-align: center; color: var(--muted); margin: 8px 12px 26px; }
 .social { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
 .social button { border: 0; background: var(--card); box-shadow: var(--shadow); border-radius: 18px; padding: 10px 4px; font-size: 12px; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 4px; }
