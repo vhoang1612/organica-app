@@ -39,14 +39,14 @@ function payLogo(method, big) {
   return logoImg(PAY[method].logo, { cod: 'COD', momo: 'MoMo', zalopay: 'ZaloPay', vnpay: 'VNPAY', shopeepay: 'ShopeePay', vietqr: 'VietQR' }[method], cls);
 }
 
-// Ảnh sản phẩm: ảnh nhân viên tải lên > file assets/products/<SKU>.jpg > emoji minh họa.
+// Ảnh sản phẩm: ảnh nhân viên tải lên > file assets/products/<SKU>.jpg > icon.
 function pimg(p, cls = '') {
   const src = p.img || `assets/products/${p.sku}.jpg`;
-  return `<div class="pimg ${cls}" data-cat="${p.cat}"><span>${p.emoji}</span><img src="${esc(src)}" alt="" loading="lazy" onerror="this.remove()"></div>`;
+  return `<div class="pimg ${cls}" data-cat="${p.cat}"><span>${icon('box')}</span><img src="${esc(src)}" alt="" loading="lazy" onerror="this.remove()"></div>`;
 }
 
-// Ảnh món ăn: file assets/recipes/<mã món>.jpg, không có thì hiện emoji.
-const rimg = (r, cls = '') => `<div class="pimg ${cls}"><span>${r.emoji}</span><img src="assets/recipes/${r.id}.jpg" alt="" loading="lazy" onerror="this.remove()"></div>`;
+// Ảnh món ăn: file assets/recipes/<mã món>.jpg, không có thì hiện icon.
+const rimg = (r, cls = '') => `<div class="pimg ${cls}"><span>${icon('chef')}</span><img src="assets/recipes/${r.id}.jpg" alt="" loading="lazy" onerror="this.remove()"></div>`;
 
 const GIFT_BACK = 'Trả lại điểm món quà bỏ khỏi giỏ';
 const DB = {
@@ -167,6 +167,18 @@ const ICON = {
   scan: '<path d="M3 8V5.5A2.5 2.5 0 0 1 5.5 3H8M16 3h2.5A2.5 2.5 0 0 1 21 5.5V8M21 16v2.5a2.5 2.5 0 0 1-2.5 2.5H16M8 21H5.5A2.5 2.5 0 0 1 3 18.5V16M7.5 8v8M10.5 8v8M13.5 8v8M16.5 8v8"/>',
   plane: '<path d="M17.8 19.2L16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>',
   bowl: '<path d="M3 11.5h18a9 9 0 0 1-6 8.5H9a9 9 0 0 1-6-8.5z"/><path d="M7 11.5c0-3 2-5 5-5s5 2 5 5M12 6.5c0-2 1.2-3.5 3.5-3.5 0 2-1.2 3.5-3.5 3.5z"/>',
+  book: '<path d="M12 6.5C10 4.8 7 4.5 3 4.5v14c4 0 7 .3 9 2 2-1.7 5-2 9-2v-14c-4 0-7 .3-9 2zM12 6.5v14"/>',
+  card: '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/>',
+  warehouse: '<path d="M3 21V9l9-5 9 5v12"/><path d="M7 21v-8h10v8M7 17h10"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7l8.5 6.5L20.5 7"/>',
+  note: '<path d="M5 3.5h14v11L13.5 20.5H5z"/><path d="M19 14.5h-5.5v6M8.5 8h7M8.5 12h4"/>',
+  plug: '<path d="M9 3v5M15 3v5M6 8h12v3.5a6 6 0 0 1-12 0zM12 17.5V21"/>',
+  trend: '<path d="M3 6.5l6.5 6.5 4-4L21 16.5"/><path d="M15.5 16.5H21V11"/>',
+  ban: '<circle cx="12" cy="12" r="9"/><path d="M5.7 5.7l12.6 12.6"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.3 9.3a2.8 2.8 0 1 1 4 2.5c-.9.5-1.3 1-1.3 2M12 17h.01"/>',
+  print: '<path d="M7 9V3.5h10V9M7 17H4.5A1.5 1.5 0 0 1 3 15.5v-5A1.5 1.5 0 0 1 4.5 9h15a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H17"/><path d="M7 14h10v6.5H7z"/>',
+  check: '<path d="M4.5 12.5l5 5L19.5 7"/>',
+  snow: '<path d="M12 2.5v19M3.8 7.2l16.4 9.6M20.2 7.2L3.8 16.8M9.5 4L12 6.5 14.5 4M9.5 20l2.5-2.5 2.5 2.5"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
 };
 const icon = (n, cls = '') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
