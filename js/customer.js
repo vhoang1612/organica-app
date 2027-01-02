@@ -885,7 +885,7 @@ const C = {
     App.confirm('Hủy đơn này? Tiền đã thanh toán sẽ được hoàn về phương thức ban đầu.', () => {
       const o = DB.order(id); o.cancelled = true; o.deliveries.forEach((d) => (d.cancelled = true));
       if (o.pay.status === 'paid') o.pay.status = 'refunded';
-      o.items.forEach((i) => (P(i.sku).stock += i.qty));
+      DB.restock(o);
       DB.undoPoints(o);
       DB.save(); App.toast('Đã hủy đơn'); App.refresh();
     }, 'Hủy đơn');

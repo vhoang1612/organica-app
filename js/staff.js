@@ -23,14 +23,19 @@ const val = (id) => $('#' + id)?.value ?? '';
 const kpi = (k, v, d = '', neg) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div>${d ? `<div class="d ${neg ? 'neg' : ''}">${d}</div>` : ''}</div>`;
 const statusPill = (s, map = ORDER_STATUS) => `<span class="status ${s}">${map[s] || s}</span>`;
 const csv = (rows) => '﻿' + rows.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
-const reserved = (sku) => DB.data.orders.filter((o) => !o.cancelled).reduce((s, o) => s + (o.deliveries.some((d) => !d.cancelled && d.status !== 'delivered') ? (o.items.find((i) => i.sku === sku)?.qty || 0) : 0), 0);
+const reserved = (sku) => DB.data.orders.filter((o) => !o.cancelled).reduce((s, o) => s + deliveryLines(o).reduce((t, ls, i) => t + (o.deliveries[i].cancelled || o.deliveries[i].status === 'delivered' ? 0 : ls.find((l) => l.sku === sku)?.qty || 0), 0), 0);
 const daysLeft = (d) => Math.round((new Date(d + 'T00:00:00Z') - new Date(today() + 'T00:00:00Z')) / 864e5);
-function skusOf(o, d) {
-  if (d.skus) return d.skus;
-  const all = o.items.map((i) => i.sku);
-  if (o.deliveries.length === 1) return all;
-  const per = all.filter((s) => PR(s).perish); const half = Math.ceil(per.length / 2);
-  return d.no === 1 ? [...all.filter((s) => !PR(s).perish), ...per.slice(0, half)] : per.slice(half);
+// Hủy một đợt: trả hàng về kho, trừ tiền hàng của đợt khỏi tổng đơn và thu lại điểm đã cộng cho phần đó, giữ nguyên phí giao và giảm giá. Trả về số tiền đã trừ.
+// Đợt cuối cùng còn lại thì cả đơn bị hủy: không trừ, để phần tiền còn lại được hoàn trọn như khi hủy đơn.
+function dropDelivery(o, no) {
+  const i = o.deliveries.findIndex((x) => x.no === +no); const d = o.deliveries[i]; d.cancelled = true; DB.restock(o);
+  if (o.deliveries.every((x) => x.cancelled)) { o.cancelled = true; DB.undoPoints(o); return 0; }
+  const per = DB.data.membership.perAmount; const earned = o.earn ?? Math.floor(o.total / per);
+  d.refund = Math.min(o.total, deliveryLines(o)[i].reduce((t, l) => t + l.total, 0));
+  o.total -= d.refund; o.pay.gatewayAmount -= d.refund; // cổng thanh toán cũng hoàn phần này, nên đối soát không bị lệch
+  o.earn = Math.min(earned, Math.floor(o.total / per));
+  DB.addPoints(DB.customer(o.customer), o.earn - earned, `Thu lại điểm đợt ${no} của đơn ${o.id}`, o.earn - earned);
+  return d.refund;
 }
 const pendingCount = () => DB.data.orders.filter((o) => DB.orderStatus(o) === 'pending').length;
 // Việc cần chú ý theo quyền của vai trò: [số lượng, icon, nội dung, trang mở ra]
@@ -202,15 +207,14 @@ const A = {
   confirmOrder(id) { const o = DB.order(id); o.deliveries.filter((d) => d.status === 'pending' && !d.cancelled).forEach((d, i) => { if (i === 0 || daysLeft(d.date) <= 1) d.status = 'packing'; }); o.log.push({ t: new Date().toISOString(), by: T().user, text: 'Xác nhận đơn' }); log(`Xác nhận đơn ${id}`); DB.save(); App.refresh(); },
   cancelDelivery(id, no) {
     App.confirm(`Hủy đợt giao ${no} của đơn ${id}? Tiền hàng của đợt này sẽ được hoàn.`, () => {
-      const o = DB.order(id); const d = o.deliveries.find((x) => x.no === +no); d.cancelled = true;
-      if (o.deliveries.every((x) => x.cancelled)) { o.cancelled = true; DB.undoPoints(o); }
-      o.log.push({ t: new Date().toISOString(), by: T().user, text: `Hủy đợt ${no}` }); log(`Hủy đợt ${no} của đơn ${id}`); DB.save(); App.refresh();
+      const o = DB.order(id); const cut = dropDelivery(o, no); const note = cut ? `, trừ ${fmt(cut)}` : '';
+      o.log.push({ t: new Date().toISOString(), by: T().user, text: `Hủy đợt ${no}${note}` }); log(`Hủy đợt ${no} của đơn ${id}${note}`); DB.save(); App.refresh();
     }, 'Hủy đợt');
   },
   cancelOrder(id) {
     App.confirm(`Hủy toàn bộ đơn ${id}?`, () => {
       const o = DB.order(id); o.cancelled = true; o.deliveries.forEach((d) => (d.cancelled = true));
-      o.items.forEach((i) => { const p = PR(i.sku); if (p) p.stock += i.qty; });
+      DB.restock(o);
       DB.undoPoints(o);
       o.log.push({ t: new Date().toISOString(), by: T().user, text: 'Hủy đơn' }); log(`Hủy đơn ${id}, hoàn tồn kho`); DB.save(); App.refresh();
     }, 'Hủy đơn');
@@ -517,11 +521,18 @@ const sscreens = {
       const o = DB.order(id); if (!o) return '<p>Không tìm thấy đơn</p>';
       const s = DB.orderStatus(o); const flow = ['pending', 'packing', 'shipping', 'delivered'];
       const opsCan = ['super', 'ops'].includes(T().role);
+      const cut = o.deliveries.reduce((t, d) => t + (d.refund || 0), 0);
       return `<div class="card"><div class="row between"><b>${esc(o.name)}</b>${statusPill(s)}</div><div class="small muted">${esc(o.phone)} · ${esc(o.address)}</div>${o.note ? `<div class="small mt">${icon('note', 'i')} ${esc(o.note)}</div>` : ''}<div class="small mt">${o.type === 'menu' ? `${icon('calendar', 'i')} Đơn theo thực đơn tuần` : 'Đơn lẻ'}</div><div class="row gap mt pay-line"><span class="logo-box">${payLogo(o.pay.method)}</span><span class="grow small">${PAY[o.pay.method].name}</span>${statusPill(o.pay.status, PAY_STATUS)}</div></div>
         ${opsCan && s !== 'cancelled' ? `<div class="row gap mt wrap-btns">${s === 'pending' ? `<button class="btn sm" onclick="A.confirmOrder('${id}')">${icon('check', 'i')} Xác nhận đơn</button>` : ''}<button class="btn sm ghost" onclick="A.packing('${id}')">${icon('print', 'i')} In phiếu soạn hàng</button></div>` : ''}
-        <div class="sec-title"><h3>Đơn con theo đợt giao</h3></div>
-        ${o.deliveries.map((d) => { const nx = flow[flow.indexOf(d.status) + 1]; const sk = skusOf(o, d); return `<div class="card"><div class="row between"><b>Đợt ${d.no} · ${dmy(d.date)} · ${d.slot}</b>${d.cancelled ? statusPill('cancelled') : statusPill(d.status)}</div><div class="small muted mt">${icon('snow', 'i')} ${sk.filter((x) => PR(x)?.perish).map((x) => PR(x).name + (d.qty?.[x] ? ' ×' + d.qty[x] : '')).join(', ') || '—'}</div><div class="small muted">${icon('box', 'i')} ${sk.filter((x) => !PR(x)?.perish).map((x) => PR(x)?.name + (d.qty?.[x] ? ' ×' + d.qty[x] : '')).join(', ') || '—'}</div>${!d.cancelled && opsCan && nx ? `<div class="row gap mt"><button class="btn xs" onclick="A.setDelivery('${id}',${d.no},'${nx}')">→ ${nx === 'shipping' ? 'Giao cho đội cung ứng' : ORDER_STATUS[nx]}</button>${d.status !== 'shipping' ? `<button class="btn xs ghost" onclick="A.cancelDelivery('${id}',${d.no})">Hủy đợt</button>` : ''}</div>` : ''}</div>`; }).join('')}
-        <div class="card"><b>Sản phẩm</b><table class="tbl mt">${o.items.map((i) => `<tr><td>${PR(i.sku) ? pimg(PR(i.sku), 'xxs') : ''} ${esc(PR(i.sku)?.name || i.sku)}${i.free ? ` <span class="tag acc">Quà đổi điểm ×${i.free}</span>` : ''}</td><td class="num">×${i.qty}</td><td class="num">${fmt(DB.lineTotal(i))}</td></tr>`).join('')}<tr><td>Phí giao</td><td></td><td class="num">${fmt(o.ship)}</td></tr>${o.discount ? `<tr><td>Giảm giá${o.voucher ? ' (' + o.voucher + ')' : ''}</td><td></td><td class="num">−${fmt(o.discount)}</td></tr>` : ''}<tr><td><b>Tổng</b></td><td></td><td class="num"><b>${fmt(o.total)}</b></td></tr></table></div>
+        <div class="card mt"><b>Sản phẩm theo đợt giao</b>
+        ${deliveryLines(o).map((lines, i) => {
+          const d = o.deliveries[i]; const nx = flow[flow.indexOf(d.status) + 1];
+          return `<div class="split-row"><div class="row between"><div><b>Đợt ${d.no} · ${dmy(d.date)}</b><div class="small muted">${d.slot}</div></div>${statusPill(d.cancelled ? 'cancelled' : d.status)}</div>
+          <div class="${d.cancelled ? 'dim' : ''}">${lines.map((l) => { const p = PR(l.sku); return `<div class="li">${p ? pimg(p, 'xs') : ''}<div class="grow"><div class="t">${esc(p?.name || l.sku)}</div><div class="s">${icon(p?.perish ? 'snow' : 'box', 'i')} <span>${fmt(l.price)} × ${l.qty}</span>${l.free ? ` <span class="tag acc">Quà đổi điểm ×${l.free}</span>` : ''}</div></div><b class="small nowrap">${fmt(l.total)}</b></div>`; }).join('') || '<p class="small muted">Không có sản phẩm</p>'}</div>
+          ${o.deliveries.length > 1 ? `<div class="row between small"><span class="muted">Tiền hàng đợt ${d.no}</span><b>${fmt(lines.reduce((t, l) => t + l.total, 0))}</b></div>` : ''}
+          ${!d.cancelled && opsCan && nx ? `<div class="row gap mt"><button class="btn xs" onclick="A.setDelivery('${id}',${d.no},'${nx}')">→ ${nx === 'shipping' ? 'Giao cho đội cung ứng' : ORDER_STATUS[nx]}</button>${d.status !== 'shipping' ? `<button class="btn xs ghost" onclick="A.cancelDelivery('${id}',${d.no})">Hủy đợt</button>` : ''}</div>` : ''}</div>`;
+        }).join('')}
+        <div class="split-row"><div class="row between small"><span class="muted">Tạm tính</span><span>${fmt(o.subtotal)}</span></div><div class="row between small mt"><span class="muted">Phí giao</span><span>${fmt(o.ship)}</span></div>${o.discount ? `<div class="row between small mt"><span class="muted">Giảm giá${o.voucher ? ' (' + o.voucher + ')' : ''}</span><span>−${fmt(o.discount)}</span></div>` : ''}${cut ? `<div class="row between small mt"><span class="muted">Trừ đợt đã hủy</span><span>−${fmt(cut)}</span></div>` : ''}<div class="row between mt"><b>Tổng tiền</b><b style="font-size:17px">${fmt(o.total)}</b></div></div></div>
         ${o.log.length ? `<div class="card"><b>Lịch sử xử lý</b>${o.log.map((l) => `<div class="li small"><span class="grow">${esc(l.text)}</span><span class="muted">${esc(l.by)} · ${hm(l.t)}</span></div>`).join('')}</div>` : ''}
         ${opsCan && s === 'pending' ? `<button class="btn ghost mt" onclick="A.cancelOrder('${id}')">Hủy đơn</button>` : ''}${!opsCan ? '<p class="small muted mt">Vai trò của bạn chỉ được xem đơn. Cập nhật trạng thái do bộ phận Vận hành đơn thực hiện.</p>' : ''}`;
     },
