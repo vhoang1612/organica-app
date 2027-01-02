@@ -22,7 +22,7 @@ const PAY = {
   vietqr: { name: 'Chuyển khoản VietQR', logo: 'vietqr' },
   card: { name: 'Thẻ quốc tế Visa / Mastercard / JCB', logo: 'visa' },
 };
-const PAY_STATUS = { paid: 'Đã thanh toán', cod_pending: 'Chờ thu COD', failed: 'Thất bại', refunded: 'Đã hoàn tiền', pending: 'Chờ thanh toán' };
+const PAY_STATUS = { paid: 'Đã thanh toán', cod_pending: 'Chờ thu COD', failed: 'Thất bại', refund_due: 'Chờ hoàn tiền', refunded: 'Đã hoàn tiền', pending: 'Chờ thanh toán' };
 
 // Logo thật: file trong assets/payments (đặt đúng tên file là app tự dùng), một số logo lấy từ Wikimedia Commons.
 // Thiếu file thì hiện tên phương thức thay thế.
@@ -76,6 +76,8 @@ const DB = {
       d.version = 7;
     }
     this.data = d && d.version === SEED.version ? d : structuredClone(SEED);
+    // Sản phẩm cửa hàng đã xóa vẫn giữ tên, ảnh ở đây cho đơn cũ, công thức, mục yêu thích. Dữ liệu lưu trước khi có mục này thì lấy lại từ dữ liệu gốc.
+    this.data.removed ||= SEED.products.filter((p) => !this.data.products.some((x) => x.sku === p.sku)).map((p) => this.archived(p));
     // Đã bỏ phương thức Napas: đơn cũ lưu trong trình duyệt chuyển sang thẻ để không lỗi khi hiển thị.
     [...this.data.orders.map((o) => o.pay), ...(this.data.failedTx || [])].forEach((x) => { if (x.method === 'napas') x.method = 'card'; });
     // Voucher đổi điểm trước đây chưa lưu người đổi: tìm lại theo lịch sử điểm.
@@ -86,7 +88,8 @@ const DB = {
     try { localStorage.setItem(this.KEY, JSON.stringify(this.data)); return true; } catch (e) { App.toast('Bộ nhớ trình duyệt đã đầy. Hãy dùng ảnh nhỏ hơn hoặc xuất dữ liệu.'); return false; }
   },
   reset() { localStorage.removeItem(this.KEY); this.load(); },
-  product(sku) { return this.data.products.find((p) => p.sku === sku); },
+  archived: (p) => ({ ...p, stock: 0, batches: [], removed: true }),
+  product(sku) { const has = (p) => p.sku === sku; return this.data.products.find(has) || this.data.removed?.find(has); },
   recipe(id) { return this.data.recipes.find((r) => r.id === id); },
   order(id) { return this.data.orders.find((o) => o.id === id); },
   customer(id) { return this.data.customers.find((c) => c.id === id); },
@@ -107,20 +110,49 @@ const DB = {
     (c.pointsHist ||= []).unshift({ t: new Date().toISOString(), text, pts: c.points - before });
   },
   // Đơn bị hủy: trả điểm đã dùng, thu lại điểm đã cộng (chỉ một lần cho mỗi đơn).
-  undoPoints(o) {
+  undoPoints(o, why = 'đã hủy') {
     if (o.pointsUndone) return;
     o.pointsUndone = true;
     const c = this.customer(o.customer); const earned = o.earn ?? Math.floor(o.total / this.data.membership.perAmount); // đơn cũ chưa lưu earn
     this.addPoints(c, o.pointsUsed || 0, `Hoàn điểm đã dùng cho đơn ${o.id}`, 0);
     this.refundGifts(o.gifts, `Hoàn điểm đổi quà của đơn ${o.id}`);
-    this.addPoints(c, -earned, `Thu lại điểm đơn ${o.id} đã hủy`, -earned);
+    this.addPoints(c, -earned, `Thu lại điểm đơn ${o.id} ${why}`, -earned);
   },
   // Trả hàng của các đợt đã hủy về kho, mỗi đợt chỉ một lần.
   restock(o) {
     deliveryLines(o).forEach((ls, i) => {
       const d = o.deliveries[i]; if (!d.cancelled || d.restocked) return;
-      d.restocked = true; ls.forEach((l) => { const p = this.product(l.sku); if (p) p.stock += l.qty; });
+      d.restocked = true; ls.forEach((l) => { const p = this.product(l.sku); if (p && !p.removed) p.stock += l.qty; });
     });
+  },
+  // Trừ bớt tiền khỏi đơn (hủy đợt, trả hàng) và thu lại điểm đã cộng cho phần đó. Số tiền cổng ghi nhận giảm theo để đối soát không lệch.
+  cutTotal(o, amount, text) {
+    const per = this.data.membership.perAmount; const earned = o.earn ?? Math.floor(o.total / per);
+    o.total -= amount; o.pay.gatewayAmount -= amount;
+    o.earn = Math.min(earned, Math.floor(o.total / per));
+    this.addPoints(this.customer(o.customer), o.earn - earned, text, o.earn - earned);
+  },
+  // Hàng khách đã nhận nên được đổi trả, gộp các đợt đã giao.
+  returnable(o) {
+    const by = {};
+    deliveryLines(o).forEach((ls, i) => { if (o.deliveries[i].cancelled || o.deliveries[i].status !== 'delivered') return; ls.forEach((l) => { const x = (by[l.sku] ||= { sku: l.sku, qty: 0, total: 0 }); x.qty += l.qty; x.total += l.total; }); });
+    return Object.values(by);
+  },
+  // Khách trả lại mọi thứ trong đơn: hoàn cả phí giao và điểm đã dùng.
+  returnsAll(o) { return o.deliveries.every((d) => d.cancelled || d.status === 'delivered') && this.returnable(o).every((l) => o.returnReq.items.includes(l.sku)); },
+  returnAmount(o) { return this.returnsAll(o) ? o.total : Math.min(o.total, this.returnable(o).filter((l) => o.returnReq.items.includes(l.sku)).reduce((t, l) => t + l.total, 0)); },
+  // Các khoản kế toán còn phải hoàn: đợt đã hủy (d<số đợt>), cả đơn đã hủy, đổi trả đã duyệt.
+  dueRefunds(o) {
+    const l = o.deliveries.filter((d) => d.refundDue).map((d) => ({ key: 'd' + d.no, amount: d.refund, why: `Hủy đợt ${d.no}` }));
+    if (this.payStatus(o) === 'refund_due') l.push({ key: 'order', amount: o.total, why: 'Đơn đã hủy' });
+    if (o.returnReq?.status === 'approved') l.push({ key: 'return', amount: this.returnAmount(o), why: 'Đổi trả đã được CSKH duyệt: ' + o.returnReq.reason });
+    return l;
+  },
+  payStatus(o) { return o.cancelled && o.pay.status === 'paid' && o.total > 0 ? 'refund_due' : o.pay.status; },
+  // Voucher riêng của một khách, dùng một lần.
+  ownVoucher(owner, prefix, v) {
+    let code; do code = prefix + String(Math.random()).slice(2, 7).padEnd(5, '0'); while (this.data.vouchers.some((x) => x.code === code));
+    this.data.vouchers.push({ code, type: 'amount', max: v.value, rule: 'all', active: true, owner, ...v });
   },
   // Món đổi bằng điểm: gifts là danh sách { cost, by }, mỗi món một phần tử, by là khách đã trả điểm.
   refundGifts(gifts, text) { (gifts || []).forEach((g) => this.addPoints(this.customer(g.by), g.cost, text, 0)); },
@@ -146,6 +178,13 @@ function deliveryLines(o) {
     l.qty -= qty; l.free -= free;
     return { sku, qty, free, price, total: DB.lineTotal({ qty, free, price }) };
   }));
+}
+
+// Các dòng tiền của một đơn, hai giao diện dùng chung để khách và nhân viên thấy cùng cách tính.
+function orderSums(o) {
+  const cut = o.deliveries.reduce((t, d) => t + (d.refund || 0), 0); const back = o.pay.status === 'refunded' ? 0 : o.returnReq?.refunded;
+  return [['Tạm tính', fmt(o.subtotal)], ['Phí giao', fmt(o.ship)], o.discount && [`Giảm giá${o.voucher ? ' (' + o.voucher + ')' : ''}`, '−' + fmt(o.discount)], cut && ['Trừ đợt đã hủy', '−' + fmt(cut)], back && ['Hoàn tiền đổi trả', '−' + fmt(back)]]
+    .filter(Boolean).map(([k, v]) => `<div class="row between small mt"><span class="muted">${k}</span><span>${v}</span></div>`).join('');
 }
 
 const ICON = {
@@ -219,7 +258,7 @@ const App = {
     try { saved = JSON.parse(localStorage.getItem(cfg.key) || '{}'); } catch (e) { /* bỏ qua */ }
     this.state = Object.assign(structuredClone(cfg.defaults), saved);
     DB.load();
-    if (this.state.cart) Object.keys(this.state.cart).forEach((sku) => { if (DB.product(sku)) return; DB.refundGifts(this.state.cart[sku].gifts, GIFT_BACK); DB.save(); delete this.state.cart[sku]; this.save(); }); // sản phẩm đã bị xóa khỏi cửa hàng
+    if (this.state.cart) Object.keys(this.state.cart).forEach((sku) => { const p = DB.product(sku); if (p && !p.removed) return; DB.refundGifts(this.state.cart[sku].gifts, GIFT_BACK); DB.save(); delete this.state.cart[sku]; this.save(); }); // sản phẩm đã bị xóa khỏi cửa hàng
     window.addEventListener('hashchange', () => { this.close(); this.render(); });
     window.addEventListener('storage', (e) => { if (e.key === DB.KEY) this.sync(); });
     $('#desc-fab').onclick = () => document.body.classList.toggle('show-desc');

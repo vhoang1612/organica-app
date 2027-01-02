@@ -276,7 +276,7 @@ svg.i { width: 18px; height: 18px; flex: none; vertical-align: -4px; }
 .status { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 99px; white-space: nowrap; }
 .status.pending { background: #f8efd9; color: #9a7317; } .status.packing { background: #e1edf8; color: var(--blue); }
 .status.shipping { background: var(--sun-l); color: var(--sun); } .status.delivered, .status.paid, .status.resolved, .status.ok { background: #dff0e2; color: #2c7a3f; }
-.status.cancelled, .status.failed, .status.bad { background: #fbe4e1; color: var(--red); } .status.cod_pending, .status.new { background: #f8efd9; color: #9a7317; } .status.refunded, .status.processing { background: #ece6f6; color: #6a4aa0; }
+.status.cancelled, .status.failed, .status.bad { background: #fbe4e1; color: var(--red); } .status.cod_pending, .status.refund_due, .status.new { background: #f8efd9; color: #9a7317; } .status.refunded, .status.processing { background: #ece6f6; color: #6a4aa0; }
 
 /* Thanh toán */
 .paylogo { height: 28px; width: auto; max-width: 64px; object-fit: contain; flex: none; border-radius: 6px; }

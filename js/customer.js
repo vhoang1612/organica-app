@@ -22,6 +22,9 @@ function rcard(r, extra = '') {
   return `<div class="meal" onclick="App.go('recipe/${r.id}')">${rimg(r, 'xs')}<div class="grow"><div class="nm">${esc(r.name)}</div><div class="small muted">${icon('clock', 'i')} ${r.time} phút · ${r.kcal} kcal · ${r.diets.map((d) => DIET[d]).slice(0, 2).join(', ')}</div>${extra}</div><span class="chev">›</span></div>`;
 }
 
+// Lời giải thích số tiền bị trừ khi một đợt giao bị hủy.
+const cutNote = (d) => (!d.refund ? 'Organica đã hủy đợt giao này.' : `Organica đã hủy đợt giao này và trừ ${fmt(d.refund)} khỏi tổng tiền.`) + (d.refundDue ? ' Khoản này đang chờ hoàn cho bạn.' : '');
+
 // ===== Thông báo: danh sách, tùy chọn bật tắt (chưa chọn gì là bật) và cách báo khi có tin mới =====
 const Notif = {
   WAYS: [
@@ -38,7 +41,14 @@ const Notif = {
     const st = S(); const list = [];
     DB.data.campaigns.filter((c) => c.status === 'sent').forEach((c) => list.push(['promo', 'promo', c.title, c.body, c.time]));
     list.push(['weekly', 'calendar', 'Cuối tuần rồi, lên thực đơn tuần mới nhé!', 'AI đã sẵn sàng gợi ý thực đơn dựa trên hồ sơ gia đình.', 'Chủ nhật 18:00']);
-    DB.data.orders.filter((o) => o.customer === st.user && !o.cancelled).forEach((o) => o.deliveries.filter((d) => ['pending', 'packing', 'shipping'].includes(d.status)).forEach((d) => list.push(['delivery', 'truck', `Đợt ${d.no} của đơn ${o.id}: ${ORDER_STATUS[d.status]}`, `Giao ${dmy(d.date)}, ${d.slot}. Bạn sẽ được nhắc trước 1 giờ.`, dmy(d.date)])));
+    DB.data.orders.filter((o) => o.customer === st.user).forEach((o) => {
+      const add = (t, b, time) => list.push(['delivery', 'truck', t, b, time]);
+      if (o.cancelled) { if (o.staffCancelled) add(`Đơn ${o.id}: Đã hủy`, { refund_due: `Organica đã hủy đơn này và sẽ hoàn ${fmt(o.total)} cho bạn.`, refunded: `Organica đã hủy đơn này và đã hoàn ${fmt(o.total)} cho bạn.` }[DB.payStatus(o)] || 'Organica đã hủy đơn này.', hm(o.staffCancelled)); return; }
+      o.deliveries.forEach((d) => {
+        if (d.cancelled) add(`Đợt ${d.no} của đơn ${o.id}: Đã hủy`, cutNote(d), d.cancelledAt ? hm(d.cancelledAt) : dmy(d.date));
+        else if (d.status !== 'delivered') add(`Đợt ${d.no} của đơn ${o.id}: ${ORDER_STATUS[d.status]}`, `Giao ${dmy(d.date)}, ${d.slot}. Bạn sẽ được nhắc trước 1 giờ.`, dmy(d.date));
+      });
+    });
     DB.data.orders.filter((o) => o.customer === st.user && o.deliveries.some((d) => d.status === 'delivered')).slice(0, 2).forEach((o) => { const p = o.items.map((i) => P(i.sku)).filter((x) => x.perish).sort((a, b) => a.exp - b.exp)[0]; if (p) list.push(['expiry', 'clock', `${p.name} nên dùng trong ${p.exp} ngày`, `Mua trong đơn ${o.id}. Gợi ý: ${DB.data.recipes.find((r) => r.ing.some((i) => i.sku === p.sku))?.name || 'nấu ngay hôm nay'}.`, 'Hôm nay']); });
     DB.data.products.filter((p) => p.tags.includes('season')).slice(0, 1).forEach((p) => list.push(['season', 'leaf', `Vừa thu hoạch: ${p.name}`, `Từ ${p.origin}.`, 'Hôm qua']));
     myVouchers().filter((v) => (new Date(v.expires) - Date.now()) / 864e5 < 3).forEach((v) => list.push(['voucher', 'ticket', `Voucher ${v.code} sắp hết hạn`, v.name + ' · HSD ' + dmy(v.expires), 'Hôm nay']));
@@ -393,7 +403,7 @@ const AI = {
     return head + `<p>${o.understood.length ? 'Mình hiểu là: <b>' + o.understood.join(', ') + '</b>. ' : ''}Đây là thực đơn <b>${st.plan.days} ngày</b> cho <b>${st.plan.people} người</b> (${st.plan.items.length} bữa). Vì sao chọn như vậy:</p><ul>${st.plan.notes.map((n) => `<li>${n}</li>`).join('')}</ul><div class="row gap mt"><button class="btn sm" onclick="App.go('planner')">Xem thực đơn</button><button class="btn sm soft" onclick="${fn}('Gợi ý phương án khác')">Gợi ý khác</button></div>`;
   },
   allowed(r, o) {
-    if (r.allergens.some((a) => o.avoidA.includes(a))) return false;
+    if (r.allergens.some((a) => o.avoidA.some((x) => ` ${a.toLowerCase().normalize('NFC')} `.includes(` ${x} `)))) return false; // nhân viên có thể gõ "Tôm", "tôm sú"
     if (o.avoidP.includes(r.protein)) return false;
     if (o.avoidS?.length && r.ing.some((i) => o.avoidS.includes(i.sku))) return false;
     if (o.diet === 'veg' && !['chay', 'dau', 'trung'].includes(r.protein)) return false;
@@ -884,7 +894,6 @@ const C = {
   cancelOrder(id) {
     App.confirm('Hủy đơn này? Tiền đã thanh toán sẽ được hoàn về phương thức ban đầu.', () => {
       const o = DB.order(id); o.cancelled = true; o.deliveries.forEach((d) => (d.cancelled = true));
-      if (o.pay.status === 'paid') o.pay.status = 'refunded';
       DB.restock(o);
       DB.undoPoints(o);
       DB.save(); App.toast('Đã hủy đơn'); App.refresh();
@@ -930,7 +939,7 @@ const C = {
     App.confirm(`Dùng ${cost} điểm để đổi ${label}?`, () => {
       if (!enough()) return; // điểm có thể vừa đổi ở tab khác trong lúc chờ xác nhận
       DB.addPoints(me(), -cost, 'Đổi ' + label);
-      if (kind === 'voucher') { let code; do code = 'DOI' + String(Math.random()).slice(2, 7).padEnd(5, '0'); while (DB.data.vouchers.some((v) => v.code === code)); DB.data.vouchers.push({ code, name: label, type: 'amount', value: 50000, max: 50000, min: GIFT_VOUCHER_MIN, rule: 'all', active: true, expires: addDays(todayIso(), 30), owner: S().user }); }
+      if (kind === 'voucher') { DB.ownVoucher(S().user, 'DOI', { name: label, value: 50000, min: GIFT_VOUCHER_MIN, expires: addDays(todayIso(), 30) }); }
       else { C.add(kind, 1, true); (S().cart[kind].gifts ||= []).push({ cost, by: S().user }); }
       DB.save(); App.save();
       App.toast('Đổi điểm thành công'); App.refresh();
@@ -1162,7 +1171,7 @@ const screens = {
     header: false, tab: 'home', desc: 'c3',
     render: () => {
       const c = me(); const d = DB.data; const pf = S().profile;
-      const bought = [...new Set(d.orders.filter((o) => o.customer === S().user).flatMap((o) => o.items.map((i) => i.sku)))].slice(0, 8);
+      const bought = [...new Set(d.orders.filter((o) => o.customer === S().user).flatMap((o) => o.items.map((i) => i.sku)))].filter((s) => !P(s)?.removed).slice(0, 8);
       const forFamily = d.recipes.filter((r) => r.diets.includes(pf.diet) && AI.allowed(r, { avoidA: pf.allergies, avoidP: [], diet: pf.diet })).slice(0, 6);
       AI.syncPlan(); const plan = S().plan;
       return `<div class="row between" style="padding-top:8px">${c ? `<button class="card member-card" onclick="C.memberCode()"><span class="row gap">${barcodeSvg(c.phone)}<span class="lv"><b>Hạng ${DB.tier(c.lifetime).name}</b><span>${c.points.toLocaleString('vi-VN')} điểm</span></span></span><span class="row between"><span class="hi"><span>Xin chào</span> <b>${esc(c.name.split(' ').pop())}</b></span><span class="link">Phóng to ›</span></span></button>` : '<div><div class="small muted">Xin chào, khách</div><b style="font-size:19px">Organica</b></div>'}<div class="row gap"><button class="ic" onclick="App.go('notifications')" aria-label="Thông báo">${icon('bell')}${Notif.unread() ? `<i class="badge">${Notif.unread()}</i>` : ''}</button></div></div>
@@ -1192,7 +1201,7 @@ const screens = {
     title: (id) => esc(DB.data.banners.find((b) => b.id === id)?.title || 'Sản phẩm'), back: true, tab: 'home', desc: 'c3',
     render: (id) => {
       const b = DB.data.banners.find((x) => x.id === id);
-      const list = (b?.skus || []).map(P).filter(Boolean);
+      const list = (b?.skus || []).map(P).filter((p) => p && !p.removed);
       return `${b?.sub ? `<p class="small muted">${esc(b.sub)}</p>` : ''}<div class="pgrid">${list.map(pcard).join('')}</div>`;
     },
   },
@@ -1447,11 +1456,11 @@ const screens = {
       const o = DB.order(id); if (!o) return '<p>Không tìm thấy đơn</p>';
       const s = DB.orderStatus(o); const steps = ['pending', 'packing', 'shipping', 'delivered'];
       return `<div class="card"><div class="row between"><b>Trạng thái</b><span class="status ${s}">${ORDER_STATUS[s]}</span></div><div class="small muted">Đặt lúc ${hm(o.created)}</div></div>
-        ${o.deliveries.map((d) => `<div class="card"><div class="row between"><b>${icon('truck', 'i')} Đợt ${d.no} · ${dmy(d.date)}</b><span class="small muted">${d.slot}</span></div>${d.cancelled ? '<span class="status cancelled">Đã hủy đợt này</span>' : `<div class="steps">${steps.map((x, i) => `<div class="st ${i <= steps.indexOf(d.status) ? 'done' : ''}"><i>${i <= steps.indexOf(d.status) ? '✓' : ''}</i>${ORDER_STATUS[x]}</div>`).join('')}</div>${d.status === 'shipping' ? `<button class="btn sm mt" onclick="App.go('track/${o.id}/${d.no}')">${icon('pin', 'i')} Theo dõi GPS</button>` : ''}`}${d.skus ? `<div class="small muted mt">${d.skus.map((k) => P(k).name + (d.qty?.[k] ? ' ×' + d.qty[k] : '')).join(', ')}</div>` : ''}</div>`).join('')}
+        ${o.deliveries.map((d) => `<div class="card"><div class="row between"><b>${icon('truck', 'i')} Đợt ${d.no} · ${dmy(d.date)}</b><span class="small muted">${d.slot}</span></div>${d.cancelled ? `<span class="status cancelled">Đã hủy đợt này</span>${d.refund ? `<div class="small muted mt">${cutNote(d)}</div>` : ''}` : `<div class="steps">${steps.map((x, i) => `<div class="st ${i <= steps.indexOf(d.status) ? 'done' : ''}"><i>${i <= steps.indexOf(d.status) ? '✓' : ''}</i>${ORDER_STATUS[x]}</div>`).join('')}</div>${d.status === 'shipping' ? `<button class="btn sm mt" onclick="App.go('track/${o.id}/${d.no}')">${icon('pin', 'i')} Theo dõi GPS</button>` : ''}`}${d.skus ? `<div class="small muted mt">${d.skus.map((k) => P(k).name + (d.qty?.[k] ? ' ×' + d.qty[k] : '')).join(', ')}</div>` : ''}</div>`).join('')}
         <div class="card"><b>Sản phẩm</b>${o.items.map((i) => `<div class="li">${pimg(P(i.sku), 'xs')}<span class="grow small">${esc(P(i.sku).name)} × ${i.qty}${i.free ? ` <span class="tag acc">Quà đổi điểm ×${i.free}</span>` : ''}</span><b class="small">${fmt(DB.lineTotal(i))}</b></div>`).join('')}</div>
         ${o.recipes.length ? `<div class="card"><b>${icon('chef', 'i')} Món nấu từ đơn này</b>${o.recipes.map((rid) => { const r = DB.recipe(rid); return `<div class="li tap" onclick="App.go('recipe/${rid}')">${rimg(r, 'xs')}<span class="grow small">${esc(r.name)}</span><span class="link">Xem cách nấu ›</span></div>`; }).join('')}</div>` : ''}
-        <div class="card small"><div class="row between"><span>Thanh toán</span><span class="row gap">${payLogo(o.pay.method)} <span class="status ${o.pay.status}">${PAY_STATUS[o.pay.status]}</span></span></div><div class="row between mt"><span>Tổng tiền</span><b>${fmt(o.total)}</b></div>${o.vat ? `<div class="row between mt"><span>Hóa đơn VAT</span><span>${o.vat.sent ? 'Đã gửi ' + esc(o.vat.email) : 'Đang xử lý'}</span></div>` : ''}<div class="mt muted">${icon('pin', 'i')} ${esc(o.address)}</div></div>
-        ${o.returnReq ? `<div class="note-box mt"><b>Yêu cầu đổi trả</b><div class="small">${esc(o.returnReq.reason)}</div><span class="status ${o.returnReq.status === 'refunded' ? 'refunded' : o.returnReq.status === 'rejected' ? 'cancelled' : 'processing'}">${{ new: 'Đã gửi, chờ xử lý', processing: 'Đang xử lý', refunded: 'Đã hoàn tiền', rejected: 'Bị từ chối', approved: 'Đã duyệt' }[o.returnReq.status]}</span></div>` : ''}
+        <div class="card small"><div class="row between"><span>Thanh toán</span><span class="row gap">${payLogo(o.pay.method)} <span class="status ${DB.payStatus(o)}">${PAY_STATUS[DB.payStatus(o)]}</span></span></div>${orderSums(o)}<div class="row between mt"><span>Tổng tiền</span><b>${fmt(o.total)}</b></div>${o.vat ? `<div class="row between mt"><span>Hóa đơn VAT</span><span>${o.vat.sent ? 'Đã gửi ' + esc(o.vat.email) : 'Đang xử lý'}</span></div>` : ''}<div class="mt muted">${icon('pin', 'i')} ${esc(o.address)}</div></div>
+        ${o.returnReq ? `<div class="note-box mt"><b>Yêu cầu đổi trả</b><div class="small">${esc(o.returnReq.reason)}</div><span class="status ${o.returnReq.status === 'refunded' ? 'refunded' : o.returnReq.status === 'rejected' ? 'cancelled' : 'processing'}">${{ new: 'Đã gửi, chờ xử lý', processing: 'Đang xử lý', refunded: 'Đã hoàn tiền', rejected: 'Bị từ chối', approved: 'Đã duyệt' }[o.returnReq.status]}</span>${o.returnReq.refunded ? ` <b class="small">${fmt(o.returnReq.refunded)}</b>` : ''}</div>` : ''}
         ${o.rating ? `<div class="card mt small">Bạn đã đánh giá <span style="color:var(--gold)">${stars(o.rating.stars)}</span> ${esc(o.rating.text)}</div>` : ''}
         <div class="col mt">${s === 'pending' ? `<button class="btn ghost" onclick="C.cancelOrder('${o.id}')">Hủy đơn</button>` : ''}<button class="btn soft" onclick="C.reorder('${o.id}')">${icon('refresh', 'i')} Mua lại</button>${s === 'delivered' || o.deliveries.some((d) => d.status === 'delivered') ? `${o.rating ? '' : `<button class="btn ghost" onclick="C.rate('${o.id}')">${icon('star', 'i')} Đánh giá sản phẩm & giao hàng</button>`}${o.returnReq ? '' : `<button class="btn ghost" onclick="App.go('return/${o.id}')">${icon('camera', 'i')} Yêu cầu đổi trả / hoàn tiền</button>`}` : ''}</div>`;
     },
@@ -1470,7 +1479,7 @@ const screens = {
     render: (id) => {
       const o = DB.order(id);
       return `<p class="small muted">Áp dụng cho hàng tươi bị dập, hỏng hoặc không đúng mô tả, trong vòng 24 giờ sau khi nhận.</p>
-        <div class="card"><b>Chọn sản phẩm</b>${o.items.map((i) => `<label class="li"><input type="checkbox" class="ret-item" value="${i.sku}">${pimg(P(i.sku), 'xs')}<span class="grow small">${esc(P(i.sku).name)} × ${i.qty}</span></label>`).join('')}</div>
+        <div class="card"><b>Chọn sản phẩm</b>${DB.returnable(o).map((i) => `<label class="li"><input type="checkbox" class="ret-item" value="${i.sku}">${pimg(P(i.sku), 'xs')}<span class="grow small">${esc(P(i.sku).name)} × ${i.qty}</span></label>`).join('')}</div>
         <div class="field mt"><label>Lý do</label><select id="ret-reason" class="input"><option>Sản phẩm bị dập, hư hỏng</option><option>Không còn tươi</option><option>Giao thiếu hoặc sai sản phẩm</option><option>Khác</option></select></div>
         <div class="field"><label>Mô tả thêm</label><textarea id="ret-desc" class="input" rows="2"></textarea></div>
         <div class="field"><label>Ảnh sản phẩm (bắt buộc)</label><input type="file" accept="image/*" class="input" onchange="C.returnPhoto(this)"><div id="ret-prev" class="mt"></div></div>
@@ -1488,7 +1497,7 @@ const screens = {
         <div class="chips mt small">${tiers.map((x) => `<span class="tag ${x.name === t.name ? 'gold' : 'gray'}">${x.name} ${x.min}+</span>`).join('')}</div>
         <div class="chips mt">${[['hist', 'Lịch sử điểm'], ['redeem', 'Đổi điểm'], ['wallet', 'Ví voucher'], ['flash', `${icon('bolt', 'i')} Flash Sale`]].map(([k, l]) => `<button class="chip ${tab === k ? 'on' : ''}" onclick="S().loyTab='${k}';App.save();App.refresh()">${l}</button>`).join('')}</div>
         <div class="mt">${tab === 'hist' ? `<div class="card">${[...(c.pointsHist || []), ...(c.id === 'C001' ? S().pointsHist : [])].map((h) => `<div class="li"><div class="grow"><div class="t small">${esc(h.text)}</div><div class="s">${hm(h.t)}</div></div><b style="color:${h.pts > 0 ? 'var(--pri)' : 'var(--red)'}">${h.pts > 0 ? '+' : ''}${h.pts}</b></div>`).join('')}</div>`
-          : tab === 'redeem' ? [['voucher', 500, 'Voucher giảm 50.000đ'], ['KH05', 2500, 'Mật ong rừng 500g'], ['KH07', 1800, 'Trà 100g'], ['CS03', 650, 'Xà phòng dầu dừa']].filter(([k]) => k === 'voucher' || P(k)).map(([k, cost, l]) => `<div class="card row gift">${k === 'voucher' ? `<span class="ico">${icon('ticket')}</span>` : pimg(P(k), 'sm')}<div class="grow"><b>${l}</b><div class="small muted">${cost} điểm${k === 'voucher' ? ' · đơn từ ' + fmt(GIFT_VOUCHER_MIN) : ''}</div></div><button class="btn xs" ${c.points < cost ? 'disabled' : ''} onclick="C.redeem('${k}',${cost},'${l}')">${LANG === 'en' ? 'Redeem' : 'Đổi'}</button></div>`).join('')
+          : tab === 'redeem' ? [['voucher', 500, 'Voucher giảm 50.000đ'], ['KH05', 2500, 'Mật ong rừng 500g'], ['KH07', 1800, 'Trà 100g'], ['CS03', 650, 'Xà phòng dầu dừa']].filter(([k]) => k === 'voucher' || (P(k) && !P(k).removed)).map(([k, cost, l]) => `<div class="card row gift">${k === 'voucher' ? `<span class="ico">${icon('ticket')}</span>` : pimg(P(k), 'sm')}<div class="grow"><b>${l}</b><div class="small muted">${cost} điểm${k === 'voucher' ? ' · đơn từ ' + fmt(GIFT_VOUCHER_MIN) : ''}</div></div><button class="btn xs" ${c.points < cost ? 'disabled' : ''} onclick="C.redeem('${k}',${cost},'${l}')">${LANG === 'en' ? 'Redeem' : 'Đổi'}</button></div>`).join('')
           : tab === 'wallet' ? myVouchers().map((v) => `<div class="card row gap"><span class="tag acc">${v.code}</span><div class="grow"><div class="small strong">${esc(v.name)}</div><div class="small muted">HSD ${dmy(v.expires)}${(new Date(v.expires) - Date.now()) / 864e5 < 3 ? ' · <span style="color:var(--red)">sắp hết hạn</span>' : ''}</div></div><button class="btn xs soft" onclick="S().voucher='${v.code}';App.save();App.toast('Đã chọn voucher, dùng khi thanh toán')">Dùng</button></div>`).join('')
           : `<div class="note-box row between"><span>${icon('bolt', 'i')} Flash Sale ${DB.data.flash.start}–${DB.data.flash.end}</span><b class="countdown" data-end="${new Date().setHours(...DB.data.flash.end.split(':').map(Number), 0, 0)}">--:--</b></div><p class="small muted">Hàng tươi giảm giá trong ngày, giúp Organica hạn chế hàng tồn dễ hỏng.</p><div class="pgrid">${DB.data.flash.items.map((f) => pcard(P(f.sku))).join('')}</div>`}</div>`;
     },
