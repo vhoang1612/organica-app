@@ -22,6 +22,64 @@ function rcard(r, extra = '') {
   return `<div class="meal" onclick="App.go('recipe/${r.id}')">${rimg(r, 'xs')}<div class="grow"><div class="nm">${esc(r.name)}</div><div class="small muted">${icon('clock', 'i')} ${r.time} phút · ${r.kcal} kcal · ${r.diets.map((d) => DIET[d]).slice(0, 2).join(', ')}</div>${extra}</div><span class="chev">›</span></div>`;
 }
 
+// ===== Thông báo: danh sách, tùy chọn bật tắt (chưa chọn gì là bật) và cách báo khi có tin mới =====
+const Notif = {
+  WAYS: [
+    ['badge', 'Huy hiệu thông báo', 'Hiện số thông báo chưa xem trên biểu tượng chuông'],
+    ['pop', 'Thông báo nổi', 'Hiện thông báo mới ở đầu màn hình'],
+    ['sound', 'Âm thanh', 'Phát âm báo khi có thông báo mới'],
+    ['vibrate', 'Rung', 'Chỉ có trên điện thoại hỗ trợ rung'],
+  ],
+  KINDS: [
+    ['delivery', 'Trạng thái đơn & nhắc giao hàng'], ['promo', 'Khuyến mãi từ Organica'], ['voucher', 'Voucher sắp hết hạn'],
+    ['weekly', 'Nhắc lên thực đơn tuần'], ['expiry', 'Nhắc hạn dùng thực phẩm tươi'], ['season', 'Sản phẩm theo mùa'],
+  ],
+  list() {
+    const st = S(); const list = [];
+    DB.data.campaigns.filter((c) => c.status === 'sent').forEach((c) => list.push(['promo', 'promo', c.title, c.body, c.time]));
+    list.push(['weekly', 'calendar', 'Cuối tuần rồi, lên thực đơn tuần mới nhé!', 'AI đã sẵn sàng gợi ý thực đơn dựa trên hồ sơ gia đình.', 'Chủ nhật 18:00']);
+    DB.data.orders.filter((o) => o.customer === st.user && !o.cancelled).forEach((o) => o.deliveries.filter((d) => ['pending', 'packing', 'shipping'].includes(d.status)).forEach((d) => list.push(['delivery', 'truck', `Đợt ${d.no} của đơn ${o.id}: ${ORDER_STATUS[d.status]}`, `Giao ${dmy(d.date)}, ${d.slot}. Bạn sẽ được nhắc trước 1 giờ.`, dmy(d.date)])));
+    DB.data.orders.filter((o) => o.customer === st.user && o.deliveries.some((d) => d.status === 'delivered')).slice(0, 2).forEach((o) => { const p = o.items.map((i) => P(i.sku)).filter((x) => x.perish).sort((a, b) => a.exp - b.exp)[0]; if (p) list.push(['expiry', 'clock', `${p.name} nên dùng trong ${p.exp} ngày`, `Mua trong đơn ${o.id}. Gợi ý: ${DB.data.recipes.find((r) => r.ing.some((i) => i.sku === p.sku))?.name || 'nấu ngay hôm nay'}.`, 'Hôm nay']); });
+    DB.data.products.filter((p) => p.tags.includes('season')).slice(0, 1).forEach((p) => list.push(['season', 'leaf', `Vừa thu hoạch: ${p.name}`, `Từ ${p.origin}.`, 'Hôm qua']));
+    myVouchers().filter((v) => (new Date(v.expires) - Date.now()) / 864e5 < 3).forEach((v) => list.push(['voucher', 'ticket', `Voucher ${v.code} sắp hết hạn`, v.name + ' · HSD ' + dmy(v.expires), 'Hôm nay']));
+    return list;
+  },
+  on: (k) => S().notifPrefs.all !== false && S().notifPrefs[k] !== false,
+  id: ([k, , t, , time]) => [k, t, time].join('|'),
+  shown() { return this.list().filter((n) => this.on(n[0])); },
+  unread() { const seen = S().notifSeen; return this.on('badge') ? this.shown().filter((n) => !seen.includes(this.id(n))).length : 0; },
+  seen() { S().notifSeen = this.list().map(this.id); App.save(); },
+  set(k, v) {
+    S().notifPrefs[k] = v; App.save();
+    if (k === 'all') App.refresh();
+    else if (v && this.WAYS.some((w) => w[0] === k)) this.alert(['', 'bell', 'Thông báo nổi đang bật', 'Thông báo mới sẽ hiện ở đây.'], [k]); // bật mục nào thì cho thử ngay mục đó
+  },
+  // Dữ liệu vừa đổi từ tab khác (nhân viên gửi tin, đổi trạng thái đơn): báo tin mới nhất chưa có trong danh sách cũ.
+  check(old) { const n = this.shown().find((x) => !old.includes(this.id(x))); if (n) this.alert(n, ['pop', 'sound', 'vibrate']); },
+  alert(n, ways) {
+    if (ways.includes('pop') && this.on('pop')) this.pop(n);
+    if (!navigator.userActivation?.hasBeenActive) return; // trình duyệt chặn âm thanh và rung khi khách chưa chạm vào trang
+    if (ways.includes('sound') && this.on('sound')) this.beep();
+    if (ways.includes('vibrate') && this.on('vibrate')) navigator.vibrate?.([120, 60, 120]);
+  },
+  pop([, e, t, b]) {
+    const el = $('#notif-pop');
+    el.innerHTML = `<span class="ico sm">${icon(e)}</span><span class="grow"><b>${esc(t)}</b><span>${esc(b)}</span></span>`;
+    el.classList.add('on');
+    clearTimeout(this._t);
+    const hide = () => { clearTimeout(this._t); this._t = setTimeout(() => el.classList.remove('on'), 5000); };
+    if (document.hidden) document.addEventListener('visibilitychange', hide, { once: true }); else hide(); // đang ở tab khác thì chờ khách quay lại
+  },
+  beep() {
+    const a = this._a ||= new AudioContext(); a.resume();
+    [880, 1175].forEach((f, i) => {
+      const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + i * .14;
+      o.frequency.value = f; g.gain.setValueAtTime(.15, t); g.gain.exponentialRampToValueAtTime(.001, t + .3);
+      o.connect(g).connect(a.destination); o.start(t); o.stop(t + .3);
+    });
+  },
+};
+
 // ===== "AI" gợi ý thực đơn: bộ chấm điểm chạy trong trình duyệt =====
 const ALIAS = [
   ['thit heo', 'TH02'], ['thit lon', 'TH02'], ['thit bo', 'TH06'], ['uc ga', 'TH01'], ['dui ga', 'TH08'], ['ca hoi', 'TH03'], ['ca basa', 'TH07'],
@@ -977,7 +1035,7 @@ const DESC = {
   pay: { flow: 'c8', group: 'Nhóm 8 · Bảng 6', title: 'Màn hình thanh toán', summary: 'Mỗi phương thức mô phỏng đúng trải nghiệm thường gặp: chuyển sang ví, quét VietQR, nhập thẻ và OTP.', reqs: ['Ví điện tử: chuyển sang ví, xác nhận hoặc hủy, có đếm ngược thời gian', 'VietQR: mã QR, số tài khoản, nội dung chuyển khoản theo mã đơn, chờ ngân hàng xác nhận', 'Thẻ: số thẻ thử nghiệm điền sẵn, xác thực OTP, app không lưu thông tin thẻ', 'Thành công: mã đơn, điểm được cộng; thất bại: chọn lại phương thức'], tryit: ['Mã OTP là 123456', 'Bấm "Hủy giao dịch" để xem màn hình thất bại'] },
   c9: { group: 'Nhóm 9 · Bảng 6', title: 'Đơn hàng và theo dõi GPS', summary: 'Theo dõi trạng thái từng đợt giao, vị trí tài xế, mua lại, đánh giá và yêu cầu đổi trả có ảnh.', reqs: ['Trạng thái: chờ xác nhận, đang soạn hàng, đang giao, đã giao', 'Tiến độ riêng cho từng đợt giao; theo dõi GPS', 'Mua lại đơn cũ, đánh giá sản phẩm và giao hàng', 'Yêu cầu đổi trả / hoàn tiền kèm ảnh khi thực phẩm tươi bị hư', 'Xem cách nấu các món trong đơn'], tryit: ['Mở đơn đang giao, bấm "Theo dõi GPS"', 'Mở đơn đã giao, gửi yêu cầu đổi trả kèm ảnh'] },
   c10: { group: 'Nhóm 10 · Bảng 6', title: 'Thành viên, khuyến mãi và cộng đồng', summary: 'Tích điểm theo đơn, lên hạng, đổi quà và săn Flash Sale hàng tươi mỗi ngày.', reqs: ['Tích điểm mỗi đơn; hạng Member, Silver, Gold, Diamond', 'Xem lịch sử điểm, đổi điểm lấy voucher hoặc sản phẩm hữu cơ', 'Ví voucher', 'Flash Sale hàng tươi mỗi ngày để giảm tồn hàng dễ hỏng'], tryit: ['Đổi 500 điểm lấy voucher 50.000đ cho đơn từ 1.000.000đ', 'Mở tab Flash Sale xem đếm ngược'] },
-  c11: { group: 'Nhóm 11 · Bảng 6', title: 'Thông báo thông minh', summary: 'Nhắc lên thực đơn, nhắc giao hàng, nhắc hạn dùng và tin khuyến mãi.', reqs: ['Cuối tuần nhắc lên thực đơn tuần sau', 'Cập nhật trạng thái đơn và nhắc trước mỗi đợt giao', 'Nhắc hạn dùng dựa trên thời hạn bảo quản của hàng tươi vừa mua', 'Thông báo hàng theo mùa và voucher sắp hết hạn'], tryit: ['Tắt / bật từng loại thông báo ở cuối trang', 'Chiến dịch nhân viên gửi bên giao diện nhân viên cũng hiện ở đây'] },
+  c11: { group: 'Nhóm 11 · Bảng 6', title: 'Thông báo thông minh', summary: 'Nhắc lên thực đơn, nhắc giao hàng, nhắc hạn dùng và tin khuyến mãi.', reqs: ['Cuối tuần nhắc lên thực đơn tuần sau', 'Cập nhật trạng thái đơn và nhắc trước mỗi đợt giao', 'Nhắc hạn dùng dựa trên thời hạn bảo quản của hàng tươi vừa mua', 'Thông báo hàng theo mùa và voucher sắp hết hạn'], tryit: ['Bấm biểu tượng cài đặt ở góc trên để tắt / bật thông báo', 'Chiến dịch nhân viên gửi bên giao diện nhân viên cũng hiện ở đây'] },
   c12: { group: 'Nhóm 12 · Bảng 6', title: 'Tài khoản, cửa hàng và hỗ trợ', summary: 'Quản lý hồ sơ, địa chỉ, yêu thích, danh sách cửa hàng và các kênh hỗ trợ.', reqs: ['Hồ sơ, địa chỉ giao hàng, sản phẩm và công thức yêu thích', 'Cửa hàng tại TP HCM, Hà Nội, Hạ Long với giờ mở cửa và số điện thoại', 'Live chat, chatbot AI về sản phẩm và dinh dưỡng, hotline, Zalo OA, FAQ đổi trả', 'Đổi mật khẩu, cài đặt thông báo, chọn tiếng Việt / English, xóa tài khoản'], tryit: ['Mở "Hỗ trợ" và hỏi chatbot: "giá bí đỏ"', 'Vào Cài đặt để thử đổi ngôn ngữ'] },
 };
 const FLOW = [
@@ -1107,7 +1165,7 @@ const screens = {
       const bought = [...new Set(d.orders.filter((o) => o.customer === S().user).flatMap((o) => o.items.map((i) => i.sku)))].slice(0, 8);
       const forFamily = d.recipes.filter((r) => r.diets.includes(pf.diet) && AI.allowed(r, { avoidA: pf.allergies, avoidP: [], diet: pf.diet })).slice(0, 6);
       AI.syncPlan(); const plan = S().plan;
-      return `<div class="row between" style="padding-top:8px">${c ? `<button class="card member-card" onclick="C.memberCode()"><span class="row gap">${barcodeSvg(c.phone)}<span class="lv"><b>Hạng ${DB.tier(c.lifetime).name}</b><span>${c.points.toLocaleString('vi-VN')} điểm</span></span></span><span class="row between"><span class="hi"><span>Xin chào</span> <b>${esc(c.name.split(' ').pop())}</b></span><span class="link">Phóng to ›</span></span></button>` : '<div><div class="small muted">Xin chào, khách</div><b style="font-size:19px">Organica</b></div>'}<div class="row gap"><button class="ic" onclick="App.go('notifications')" aria-label="Thông báo">${icon('bell')}</button></div></div>
+      return `<div class="row between" style="padding-top:8px">${c ? `<button class="card member-card" onclick="C.memberCode()"><span class="row gap">${barcodeSvg(c.phone)}<span class="lv"><b>Hạng ${DB.tier(c.lifetime).name}</b><span>${c.points.toLocaleString('vi-VN')} điểm</span></span></span><span class="row between"><span class="hi"><span>Xin chào</span> <b>${esc(c.name.split(' ').pop())}</b></span><span class="link">Phóng to ›</span></span></button>` : '<div><div class="small muted">Xin chào, khách</div><b style="font-size:19px">Organica</b></div>'}<div class="row gap"><button class="ic" onclick="App.go('notifications')" aria-label="Thông báo">${icon('bell')}${Notif.unread() ? `<i class="badge">${Notif.unread()}</i>` : ''}</button></div></div>
       <div class="search mt" onclick="App.go('search')">${icon('search')}<input placeholder="Tìm trong 1.000+ sản phẩm hữu cơ" readonly><button class="ic" onclick="event.stopPropagation();C.voice()" aria-label="Tìm bằng giọng nói">${icon('mic')}</button><button class="ic" onclick="event.stopPropagation();C.scan()" aria-label="Quét mã">${icon('scan')}</button></div>
       <div class="banners mt">${d.banners.filter((b) => b.active).map((b) => `<div class="banner${b.img ? ' pic' : ''}" style="background:${b.color}" onclick="App.go('${b.skus ? 'banner/' + b.id : 'search'}')">${b.img ? `<img src="${esc(b.img)}" alt="${esc(b.title)}">` : `<div class="grow"><h3>${esc(b.title)}</h3><p>${esc(b.sub)}</p></div><span class="big">${b.emoji}</span>`}</div>`).join('')}</div>
       <div class="cta mt" onclick="App.go('ai')"><span class="ico">${icon('spark')}</span><div class="grow"><b>Lên thực đơn tuần này</b><span>AI gợi ý theo hồ sơ gia đình và đồ có sẵn trong tủ</span></div><span class="chev">›</span></div>
@@ -1437,17 +1495,20 @@ const screens = {
   },
   notifications: {
     title: 'Thông báo', back: true, tab: 'home', desc: 'c11',
+    actions: () => `<button class="ic" onclick="App.go('notif-settings')" aria-label="Cài đặt thông báo">${icon('gear')}</button>`,
     render: () => {
-      const st = S(); const prefs = st.notifPrefs; const list = [];
-      DB.data.campaigns.filter((c) => c.status === 'sent').forEach((c) => list.push(['promo', 'promo', c.title, c.body, c.time]));
-      list.push(['weekly', 'calendar', 'Cuối tuần rồi, lên thực đơn tuần mới nhé!', 'AI đã sẵn sàng gợi ý thực đơn dựa trên hồ sơ gia đình.', 'Chủ nhật 18:00']);
-      DB.data.orders.filter((o) => o.customer === st.user && !o.cancelled).forEach((o) => o.deliveries.filter((d) => ['pending', 'packing', 'shipping'].includes(d.status)).forEach((d) => list.push(['delivery', 'truck', `Đợt ${d.no} của đơn ${o.id}: ${ORDER_STATUS[d.status]}`, `Giao ${dmy(d.date)}, ${d.slot}. Bạn sẽ được nhắc trước 1 giờ.`, dmy(d.date)])));
-      DB.data.orders.filter((o) => o.customer === st.user && o.deliveries.some((d) => d.status === 'delivered')).slice(0, 2).forEach((o) => { const p = o.items.map((i) => P(i.sku)).filter((x) => x.perish).sort((a, b) => a.exp - b.exp)[0]; if (p) list.push(['expiry', 'clock', `${p.name} nên dùng trong ${p.exp} ngày`, `Mua trong đơn ${o.id}. Gợi ý: ${DB.data.recipes.find((r) => r.ing.some((i) => i.sku === p.sku))?.name || 'nấu ngay hôm nay'}.`, 'Hôm nay']); });
-      DB.data.products.filter((p) => p.tags.includes('season')).slice(0, 1).forEach((p) => list.push(['season', 'leaf', `Vừa thu hoạch: ${p.name}`, `Từ ${p.origin}.`, 'Hôm qua']));
-      myVouchers().filter((v) => (new Date(v.expires) - Date.now()) / 864e5 < 3).forEach((v) => list.push(['voucher', 'ticket', `Voucher ${v.code} sắp hết hạn`, v.name + ' · HSD ' + dmy(v.expires), 'Hôm nay']));
-      const names = { weekly: 'Nhắc lên thực đơn tuần', delivery: 'Trạng thái đơn & nhắc giao hàng', expiry: 'Nhắc hạn dùng thực phẩm tươi', season: 'Sản phẩm theo mùa', voucher: 'Voucher sắp hết hạn', promo: 'Khuyến mãi từ Organica' };
-      return `${list.filter((n) => prefs[n[0]] !== false).map(([k, e, t, b, time]) => `<div class="card row gap" style="align-items:flex-start"><span class="ico sm">${icon(e)}</span><div class="grow"><b class="small">${esc(t)}</b><div class="small muted">${esc(b)}</div><div class="small muted" style="font-size:11px">${esc(time)}</div></div></div>`).join('')}
-        <div class="sec-title"><h3>Cài đặt thông báo</h3></div><div class="card">${Object.entries(names).map(([k, l]) => `<div class="li"><span class="grow small">${l}</span><label class="switch"><input type="checkbox" ${prefs[k] !== false ? 'checked' : ''} onchange="S().notifPrefs['${k}']=this.checked;App.save();App.refresh()"><span></span></label></div>`).join('')}</div>`;
+      if (!Notif.on('all')) return `<div class="center mt"><p class="muted">Bạn đang tắt thông báo của ứng dụng.</p><button class="btn mt" onclick="App.go('notif-settings')">Mở cài đặt thông báo</button></div>`;
+      return Notif.shown().map(([, e, t, b, time]) => `<div class="card row gap" style="align-items:flex-start"><span class="ico sm">${icon(e)}</span><div class="grow"><b class="small">${esc(t)}</b><div class="small muted">${esc(b)}</div><div class="small muted" style="font-size:11px">${esc(time)}</div></div></div>`).join('') || '<p class="muted center mt">Chưa có thông báo nào.</p>';
+    },
+    after: () => Notif.seen(),
+  },
+  'notif-settings': {
+    title: 'Cài đặt thông báo', back: true, tab: 'account', desc: 'c11',
+    render: () => {
+      const off = !Notif.on('all');
+      const row = ([k, l, s]) => `<div class="li"><div class="grow"><div class="t">${l}</div>${s ? `<div class="s">${s}</div>` : ''}</div><label class="switch"><input type="checkbox" role="switch" aria-label="${l}" ${S().notifPrefs[k] !== false ? 'checked' : ''} ${off && k !== 'all' ? 'disabled' : ''} onchange="Notif.set('${k}',this.checked)"><span></span></label></div>`;
+      const group = (title, rows) => `<div class="sec-title"><h3>${title}</h3></div><div class="card menu-list ${off ? 'dim' : ''}">${rows.map(row).join('')}</div>`;
+      return `<div class="card menu-list">${row(['all', 'Hiển thị thông báo', 'Bật hoặc tắt toàn bộ thông báo từ Organica'])}</div>${group('Quyền thông báo', Notif.WAYS)}${group('Mục thông báo', Notif.KINDS)}`;
     },
   },
   blog: {
@@ -1504,7 +1565,7 @@ const screens = {
     title: 'Cài đặt', back: true, tab: 'account', desc: 'c12',
     render: () => `<div class="card menu-list"><div class="li tap" onclick="C.passModal()"><span class="ico sm">${icon('key')}</span><span class="grow t">Đổi mật khẩu</span><span class="chev">›</span></div>
       <div class="li"><span class="ico sm">${icon('face')}</span><span class="grow t">Đăng nhập bằng Face ID / Touch ID</span><label class="switch"><input type="checkbox" ${S().bio ? 'checked' : ''} onchange="S().bio=this.checked;App.save()"><span></span></label></div>
-      <div class="li tap" onclick="App.go('notifications')"><span class="ico sm">${icon('bell')}</span><span class="grow t">Cài đặt thông báo</span><span class="chev">›</span></div>
+      <div class="li tap" onclick="App.go('notif-settings')"><span class="ico sm">${icon('bell')}</span><span class="grow t">Cài đặt thông báo</span><span class="chev">›</span></div>
       <div class="li"><span class="ico sm">${icon('globe')}</span><span class="grow t">Ngôn ngữ</span>${I18N.switcher()}</div></div>
       <div class="card"><div class="li tap" onclick="C.deleteAccount()"><span class="ico sm" style="background:#fbe4e1;color:var(--red)">${icon('trash')}</span><span class="grow t" style="color:var(--red)">Xóa tài khoản</span></div></div>
       <p class="small muted center mt">Organica v1.0 · Think Organic, Buy Organica</p>`,
@@ -1525,7 +1586,8 @@ App.init({
   start: () => (S().user || S().guest ? 'home' : 'welcome'),
   guard: (name) => (!S().user && !S().guest && !OPEN.includes(name) ? 'welcome' : null),
   isMember: () => !!S().user,
-  onSync: () => { const el = $('#mc-level'); if (el && me()) el.innerHTML = levelTags(me()); },
+  beforeSync: () => Notif.list().map(Notif.id),
+  onSync: (old) => { Notif.check(old); const el = $('#mc-level'); if (el && me()) el.innerHTML = levelTags(me()); },
   lockHtml: (what) => memberOnly(what === true ? 'sử dụng chức năng này' : what),
   screens,
   desc: DESC,
@@ -1546,7 +1608,7 @@ App.init({
     cart: {}, pantry: ['TH04', 'RAU03', 'RAU12', 'RAU11', 'KH09'], plan: null, chat: [], bot: [],
     favRecipes: ['R03', 'R18'], favProducts: ['RAU05'],
     pointsHist: [{ t: new Date(Date.now() - 3 * 864e5).toISOString(), text: 'Đơn OG10288', pts: 112 }, { t: new Date(Date.now() - 9 * 864e5).toISOString(), text: 'Đơn OG10231', pts: 61 }, { t: new Date(Date.now() - 20 * 864e5).toISOString(), text: 'Đổi voucher 50.000đ', pts: -500 }],
-    notifPrefs: {}, delivery: { k: 1, list: [{ date: addDays(todayIso(), 1), slot: '08:00–10:00' }] },
+    notifPrefs: {}, notifSeen: [], delivery: { k: 1, list: [{ date: addDays(todayIso(), 1), slot: '08:00–10:00' }] },
     addresses: [{ label: 'Nhà', text: '25 Nguyễn Văn Hưởng, Thảo Điền, TP Thủ Đức, TP HCM' }, { label: 'Công ty', text: 'Tầng 12B, Cienco4, 180 Nguyễn Thị Minh Khai, Quận 3' }],
     voucher: '', usePoints: false, vat: null, note: '', payMethod: 'momo', q: '', filters: {}, rf: {}, orderTab: 'active', loyTab: 'hist', lang: 'vi', bio: true,
   },

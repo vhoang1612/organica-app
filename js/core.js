@@ -198,6 +198,7 @@ const App = {
   refresh() { this.render(true); },
   // Tab khác vừa đổi dữ liệu. Đang gõ thì chỉ thay các phần [data-live] (điểm, hạng), không vẽ lại cả trang kẻo mất chữ.
   sync() {
+    const old = this.cfg.beforeSync?.();
     if (document.activeElement?.matches('input, textarea')) {
       DB.load();
       const t = document.createElement('template');
@@ -205,7 +206,7 @@ const App = {
       const fresh = t.content.querySelectorAll('[data-live]');
       document.querySelectorAll('#screen [data-live]').forEach((el, i) => { if (fresh[i]) el.innerHTML = fresh[i].innerHTML; });
     } else this.render(true);
-    this.cfg.onSync?.(); // phần nằm trong cửa sổ đang mở
+    this.cfg.onSync?.(old); // phần nằm trong cửa sổ đang mở
   },
   bodyHtml(sc, params) { return sc.member && !this.cfg.isMember() ? this.cfg.lockHtml(sc.member) : sc.render(...params); },
   render(keepScroll) {
