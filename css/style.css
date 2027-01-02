@@ -375,7 +375,7 @@ svg.i { width: 18px; height: 18px; flex: none; vertical-align: -4px; }
 .img-edit .pimg { width: 96px; flex: none; }
 .lock-note { text-align: center; padding: 40px 20px; color: var(--muted); }
 .lock-note .ico { margin-bottom: 14px; }
-.packing { font-size: 13px; }
+div.packing { font-size: 13px; }
 .packing h4 { margin: 12px 0 6px; font-size: 13px; }
 
 /* ===== Trang chọn vai trò ===== */
