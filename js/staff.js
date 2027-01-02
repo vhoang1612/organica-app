@@ -494,7 +494,7 @@ const sscreens = {
       const q = norm(T().rq); const list = DB.data.recipes.filter((r) => (T().rMeal === 'all' || r.meals.includes(T().rMeal)) && norm(r.name).includes(q));
       return `${tabs}<div class="search mt">${icon('search')}<input placeholder="Tìm món" aria-label="Tìm món" value="${esc(T().rq)}" onchange="T().rq=this.value;App.save();App.refresh()"></div>
         <div class="mt">${tabsRow('rMeal', [['all', 'Tất cả'], ...Object.entries(MEAL)])}</div>
-        ${Object.entries(PROTEIN).map(([k, v]) => [v, list.filter((r) => r.protein === k)]).filter(([, rs]) => rs.length).map(([v, rs]) => `<div class="sec-title"><h3>Món ${v}</h3><span class="small muted">${rs.length} món</span></div><div class="rgrid">${rs.map((r) => tile(r, `<span class="small muted">${short(r)} · ${r.time} phút</span>${r.allergens.length ? `<span class="tag red">Dị ứng: ${esc(r.allergens.join(', '))}</span>` : ''}`)).join('')}</div>`).join('') || '<p class="muted mt">Không tìm thấy món nào</p>'}`;
+        ${Object.entries(PROTEIN).map(([k, v]) => [v, list.filter((r) => r.protein === k)]).filter(([, rs]) => rs.length).map(([v, rs]) => `<div class="sec-title"><h3>Món ${v}</h3><span class="small muted">${rs.length} món</span></div><div class="rgrid">${rs.map((r) => tile(r, `<span class="small muted">${short(r)} · ${r.time} phút</span>${DB.allergens(r).length ? `<span class="tag red">Dị ứng: ${esc(DB.allergens(r).join(', '))}</span>` : ''}`)).join('')}</div>`).join('') || '<p class="muted mt">Không tìm thấy món nào</p>'}`;
     },
   },
   recipe: {

@@ -7,7 +7,7 @@ const stars = (n) => '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n
 const giftCount = (it) => it.gifts?.length || 0; // số món đổi bằng điểm, đã tính trong it.single
 const GIFT_VOUCHER_MIN = 1000000; // voucher đổi điểm chỉ dùng cho đơn từ mức này
 // Voucher khách đang dùng được. Voucher đổi điểm (có owner) chỉ của người đã đổi và dùng một lần; đơn bị hủy thì dùng lại được.
-const myVouchers = () => DB.data.vouchers.filter((v) => v.active && (!v.owner || (v.owner === S().user && !DB.data.orders.some((o) => o.voucher === v.code && !o.cancelled))));
+const myVouchers = () => DB.data.vouchers.filter((v) => v.active && (!v.expires || v.expires >= todayIso()) && (!v.owner || (v.owner === S().user && !DB.data.orders.some((o) => o.voucher === v.code && !o.cancelled))));
 const unitPrice = (p) => DB.flashPrice(p) || p.price;
 const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const todayIso = () => localDate();
@@ -134,6 +134,9 @@ const SYN = [
 const STOP = new Set(('co khong ko k hong duoc dc the la gi j va voi cho cua thi nen an minh toi em ban oi a nhe nha vay sao lam mot nhung cac nhieu rat hay hoac de khi bi o den tu trong ve nay do '
   + 'huu can phai nhu ra vao giup gium xin muon biet ai day dang se da roi qua lai nua luon chi moi uh u ah thoi sinh thai le phi vo chong nhi may gio roi').split(' '));
 
+const HONEY = '<p><b>Không cho bé dưới 1 tuổi dùng mật ong, kể cả đã nấu chín, vì nguy cơ ngộ độc botulinum.</b></p>';
+const hasHoney = (r) => DB.recipeText(r).includes(' mật ong ');
+
 const AI = {
   rng(seed) { let s = (seed % 2147483646) + 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; },
   // Tách câu thành từ (giữ dấu phẩy làm ranh giới vế câu). raw: có dấu, s: bỏ dấu.
@@ -190,7 +193,15 @@ const AI = {
     const t = norm(text);
     const o = { days: S().plan?.days || 7, people: pf.people, diet: pf.diet, groups: [], avoidP: [], avoidA: [...pf.allergies], avoidS: [], budget: pf.budget, maxTime: 0, maxKcal: 0, meal: '', understood: [] };
     pf.members.forEach((m) => { if (m.age <= 3) o.groups.push('baby'); if (m.age >= 60) o.groups.push('elder'); });
-    if (pf.avoid) o.avoidS = this.scan(pf.avoid).have; // "Nguyên liệu không thích / cần tránh" trong hồ sơ
+    // "Nguyên liệu không thích / cần tránh" trong hồ sơ: hiểu như câu "không ăn ..."; từ không có trong bảng thì so với tên món, nguyên liệu, cách nấu.
+    o.avoidT = [];
+    (pf.avoid || '').split(/[,;.\n]| và /).map((x) => wordsOf(x).replace(/ (không|ko|ăn|thích|dị ứng|tránh|các|loại|sống|tươi|khô|chín)(?= )/g, '').trim()).filter(Boolean).forEach((w) => {
+      const n = () => o.avoidP.length + o.avoidA.length + o.avoidS.length; const was = n();
+      this.addAvoid(o, this.scan('không ăn ' + w));
+      if (n() === was) o.avoidT.push({ 'rau mùi': 'ngò', 'ngò rí': 'ngò', 'mùi': 'ngò' }[w] || w);
+    });
+    o.understood = [];
+    o.infant = pf.members.some((x) => x.age < 1) || this.infant(text);
     let m;
     if ((m = t.match(/(\d+)\s*(nguoi|thanh vien|mieng an|suat)/))) { o.people = +m[1]; o.understood.push(o.people + ' người'); }
     o.serv = o.people === pf.people ? this.servings(pf.members) : o.people;
@@ -210,8 +221,16 @@ const AI = {
     if (meal) { o.meal = meal; o.understood.push(MEAL[meal].toLowerCase()); }
     o.groups = [...new Set([...o.groups, ...tg])];
     if (tg.length) o.understood.push('ưu tiên ' + tg.map((g) => GROUP[g]).join(', '));
+    this.addAvoid(o, sc);
+    o.avoidP = [...new Set(o.avoidP)]; o.avoidA = [...new Set(o.avoidA)]; o.understood = [...new Set(o.understood)];
+    if ((m = t.match(/(\d+(?:[.,]\d+)?)\s*(trieu|tr)\b/))) { o.budget = parseFloat(m[1].replace(',', '.')) * 1e6; o.understood.push('ngân sách ' + fmt(o.budget)); }
+    else if ((m = t.match(/(\d{3,4})\s*(k|nghin|ngan)\b/))) { o.budget = +m[1] * 1000; o.understood.push('ngân sách ' + fmt(o.budget)); }
+    return o;
+  },
+  // Ghi vào o những thứ cần tránh đọc được từ các từ thuộc vế phủ định của câu.
+  addAvoid(o, sc) {
     const negTxt = ' ' + sc.s.filter((w, i) => sc.neg[i] === 'avoid').join(' ') + ' ';
-    const AV = [[/ hai san /, ['tom', 'ca'], ['tôm', 'cá'], 'hải sản'], [/ thit (heo|lon) | heo | lon /, ['heo'], [], 'thịt heo'], [/ thit (?!(heo|lon|bo|ga) )/, ['heo', 'bo', 'ga'], [], 'thịt'], [/ thit ga | ga /, ['ga'], [], 'gà'], [/ thit bo | bo /, ['bo'], [], 'bò'], [/ tom /, ['tom'], ['tôm'], 'tôm'],
+    const AV = [[/ hai san /, ['tom', 'ca'], ['tôm', 'cá'], 'hải sản'], [/ thit (heo|lon) | heo | lon /, ['heo'], [], 'thịt heo'], [/ thit (?!(heo|lon|bo|ga|de|cuu|vit|trau|tho|ngan|ngong|mo) )/, ['heo', 'bo', 'ga'], [], 'thịt'], [/ thit ga | ga /, ['ga'], [], 'gà'], [/ thit bo | bo /, ['bo'], [], 'bò'], [/ tom /, ['tom'], ['tôm'], 'tôm'],
       [/ dau (nanh|phu|hu) | tau hu /, ['dau'], ['đậu nành'], 'đậu nành'], [/ dau phong | lac | hat /, [], ['hạt'], 'các loại hạt'], [/ gluten | bot mi | lua mi /, [], ['gluten'], 'gluten'], [/ trung /, ['trung'], ['trứng'], 'trứng']];
     for (const [re, ps, as, label] of AV) if (re.test(negTxt)) { o.avoidP.push(...ps); o.avoidA.push(...as); o.understood.push('không ' + label); }
     const PROT = { TH01: 'ga', TH08: 'ga', TH02: 'heo', TH03: 'ca', TH07: 'ca', TH05: 'tom', TH06: 'bo', TH04: 'trung' };
@@ -220,10 +239,12 @@ const AI = {
       else if (PROT[sku] && !['TH03', 'TH07'].includes(sku)) o.avoidP.push(PROT[sku]); // đã ghi ở bảng trên
       else { o.avoidS.push(sku); o.understood.push('không ' + P(sku).name.toLowerCase()); }
     });
-    o.avoidP = [...new Set(o.avoidP)]; o.avoidA = [...new Set(o.avoidA)]; o.understood = [...new Set(o.understood)];
-    if ((m = t.match(/(\d+(?:[.,]\d+)?)\s*(trieu|tr)\b/))) { o.budget = parseFloat(m[1].replace(',', '.')) * 1e6; o.understood.push('ngân sách ' + fmt(o.budget)); }
-    else if ((m = t.match(/(\d{3,4})\s*(k|nghin|ngan)\b/))) { o.budget = +m[1] * 1000; o.understood.push('ngân sách ' + fmt(o.budget)); }
-    return o;
+  },
+  // Câu có nhắc bé dưới 1 tuổi không ("bé 6 tháng", "sơ sinh", "ăn dặm"); "bầu 6 tháng" thì không phải.
+  infant(text) {
+    const t = norm(text).replace(/\b(bau|mang thai|co thai)( be| duoc| den)* ?\w* thang\b( tuoi)?/g, ' ');
+    return /so sinh|duoi (1|mot) tuoi|chua (day|duoc|toi|den) (1|mot|nam) (tuoi|nam)|nua tuoi/.test(t) || /ăn dặm/.test(String(text).toLowerCase().normalize('NFC'))
+      || (/(^|\D)([1-9]|1[01]|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi) thang\b(?! (dau|giua|cuoi))/.test(t) && /\b(be|con|chau|tre|em be|nhoc|cu ti)\b|thang tuoi/.test(t));
   },
   // Ngân sách trong hồ sơ là cho cả tuần: chia đều 21 bữa và số người để ra mức tiền tối đa mỗi phần ăn.
   perServing(o) { return o.budget / (7 * 3 * (o.serv || o.people)); },
@@ -309,6 +330,12 @@ const AI = {
   },
   // Trả lời một câu của khách. fn: hàm gửi câu khi bấm gợi ý nhanh; key: chỗ nhớ ngữ cảnh của khung chat này.
   reply(text, fn = 'C.askAI', key = 'aiCtx') {
+    const prev = S()[key]?.text || '';
+    const html = this.answer(text, fn, key);
+    const baby = this.infant(text) || this.infant(prev) || S().profile.members.some((m) => m.age < 1);
+    return baby && /mat ong/.test(norm(text + ' ' + html)) && !html.includes(HONEY) ? HONEY + html : html;
+  },
+  answer(text, fn, key) {
     const st = S(); const ctx = st[key] || {}; const t = norm(text);
     const sc = this.scan(text); const o = this.parse(text, sc);
     const chip = (q) => `<button class="chip" onclick="${fn}(I18N.vi(this.textContent))">${q}</button>`;
@@ -339,13 +366,15 @@ const AI = {
       return done(`<p>Cửa hàng Organica${city ? ' tại ' + city : ''}:</p><ul>${l.map((x) => `<li><b>${esc(x.name)}</b>: ${esc(x.addr)} (${x.hours}, ${x.phone})</li>`).join('')}</ul>`, 'shop');
     }
     if (/voucher|ma giam|khuyen mai|giam gia|uu dai|coupon/.test(t)) {
-      const l = myVouchers().filter((v) => v.expires >= todayIso());
+      const l = myVouchers();
       return done(l.length ? `<p>Voucher đang có:</p><ul>${l.map((v) => `<li><b>${v.code}</b>: ${esc(v.name)}${v.min ? ', đơn từ ' + fmt(v.min) : ''} (HSD ${dmy(v.expires)})</li>`).join('')}</ul><p class="small muted">Chọn voucher ở bước thanh toán.</p>` : '<p>Hiện chưa có voucher nào đang chạy.</p>', 'shop');
     }
     if (sc.have.length && /\bgia\b|bao nhieu tien|may tien|bao tien|con hang|het hang|xuat xu|bao quan|chung nhan|con khong|^mua\b|^(dat|order) /.test(t) && !cook) {
       return done(sc.have.slice(0, 3).map((sku) => { const p = P(sku); return `<p><a class="link" onclick="App.go('product/${sku}')"><b>${esc(p.name)}</b></a>: ${fmt(unitPrice(p))} / ${p.pack}${p.unit}, ${esc(p.label)}, xuất xứ ${esc(p.origin)}. ${p.stock > 0 ? 'Còn ' + p.stock + ' sản phẩm.' : 'Tạm hết hàng.'} Bảo quản: ${esc(p.storage)}.</p>`; }).join(''), 'shop');
     }
     if (!sc.have.length && /\bgia\b.*(bao nhieu|the nao|nhieu)|bao nhieu tien|may tien|co ban .* khong/.test(t)) return done(`<p>Mình chưa tìm thấy sản phẩm này ở Organica. Bạn thử gõ tên khác hoặc tìm ở mục Tìm kiếm nhé.</p><button class="btn sm soft mt" onclick="App.go('search')">Mở Tìm kiếm</button>`, 'shop');
+    // Hỏi mật ong cho bé dưới 1 tuổi: cảnh báo, không gợi ý món
+    if (/mat ong/.test(t) && !/thuc don/.test(t) && (this.infant(text) || (this.infant(ctx.text || '') && !/tuoi/.test(t)))) return done(HONEY + '<p>Từ 1 tuổi trở lên có thể dùng một lượng nhỏ. Để tạo vị ngọt cho món của bé, bạn dùng chuối chín, bí đỏ hoặc khoai lang nghiền.</p>', 'kb');
     // 4. Nấu từ đồ trong tủ lạnh
     if (sc.have.length && fridge && (cook || /\?$/.test(text.trim()) || sc.have.length >= 2 || /tu lanh/.test(t))) {
       st.pantry = [...new Set([...st.pantry, ...sc.have])];
@@ -403,9 +432,11 @@ const AI = {
     return head + `<p>${o.understood.length ? 'Mình hiểu là: <b>' + o.understood.join(', ') + '</b>. ' : ''}Đây là thực đơn <b>${st.plan.days} ngày</b> cho <b>${st.plan.people} người</b> (${st.plan.items.length} bữa). Vì sao chọn như vậy:</p><ul>${st.plan.notes.map((n) => `<li>${n}</li>`).join('')}</ul><div class="row gap mt"><button class="btn sm" onclick="App.go('planner')">Xem thực đơn</button><button class="btn sm soft" onclick="${fn}('Gợi ý phương án khác')">Gợi ý khác</button></div>`;
   },
   allowed(r, o) {
-    if (r.allergens.some((a) => o.avoidA.some((x) => ` ${a.toLowerCase().normalize('NFC')} `.includes(` ${x} `)))) return false; // nhân viên có thể gõ "Tôm", "tôm sú"
+    if (DB.allergens(r).some((a) => o.avoidA.some((x) => ` ${a.toLowerCase().normalize('NFC')} `.includes(` ${x} `)))) return false; // nhân viên có thể gõ "Tôm", "tôm sú"
     if (o.avoidP.includes(r.protein)) return false;
     if (o.avoidS?.length && r.ing.some((i) => o.avoidS.includes(i.sku))) return false;
+    if (o.infant && hasHoney(r)) return false;
+    if (o.avoidT?.length) { const t = DB.recipeText(r); if (o.avoidT.some((w) => (/^[\x00-\x7f]*$/.test(w) ? norm(t) : t).includes(` ${w} `))) return false; } // gõ không dấu thì so không dấu
     if (o.diet === 'veg' && !['chay', 'dau', 'trung'].includes(r.protein)) return false;
     return true;
   },
@@ -455,12 +486,12 @@ const AI = {
     return plan;
   },
   // Dấu vân tay hồ sơ gia đình lúc tạo thực đơn: hồ sơ đổi thì thực đơn phải theo.
-  pfSig() { const p = S().profile; return JSON.stringify([p.people, p.members.map((m) => m.age), p.diet, p.allergies, p.budget, p.avoid]); },
+  pfSig() { const p = S().profile; return JSON.stringify([2, p.people, p.members.map((m) => m.age), p.diet, p.allergies, p.budget, p.avoid]); },
   // Hồ sơ đã đổi sau khi tạo thực đơn: lấy lại số người, chế độ ăn, dị ứng, ngân sách, nhóm tuổi từ hồ sơ; giữ số ngày, món cần tránh khác và seed.
   syncPlan() {
     const pl = S().plan; if (!pl || pl.pf === this.pfSig()) return;
     const b = this.parse('');
-    const o = { ...pl.opts, people: b.people, serv: b.serv, diet: b.diet, budget: b.budget, avoidA: b.avoidA, avoidS: b.avoidS, groups: [...new Set([...b.groups, ...pl.opts.groups.filter((g) => g !== 'baby' && g !== 'elder')])], understood: [] };
+    const o = { ...pl.opts, people: b.people, serv: b.serv, diet: b.diet, budget: b.budget, avoidA: b.avoidA, avoidS: b.avoidS, avoidT: b.avoidT, infant: b.infant || pl.opts.infant, groups: [...new Set([...b.groups, ...pl.opts.groups.filter((g) => g !== 'baby' && g !== 'elder')])], understood: [] };
     S().plan = { ...this.plan(o, pl.seed), skip: pl.skip || [] }; App.save();
   },
   cost(plan) { return this.cart(plan).filter((x) => !x.skipped).reduce((s, x) => s + x.cost, 0); },
@@ -497,7 +528,7 @@ const AI = {
     recs.forEach((r) => (pc[r.protein] = (pc[r.protein] || 0) + 1));
     notes.push(`Đa dạng: ${new Set(recs.map((r) => r.id)).size} món khác nhau, xoay vòng đạm ${Object.entries(pc).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${PROTEIN[k]} ${n}`).join(', ')}; cách chế biến gồm ${[...new Set(recs.map((r) => r.method))].slice(0, 6).join(', ')}.`);
     if (o.groups.length) notes.push(`Phù hợp ${o.groups.map((g) => `${GROUP[g].toLowerCase()} (${recs.filter((r) => r.groups.includes(g)).length} món)`).join(', ')}.`);
-    if (o.avoidA.length || o.avoidP.length || o.avoidS?.length) notes.push(`Đã loại các món có ${[...new Set([...o.avoidA, ...o.avoidP.map((p) => PROTEIN[p]), ...(o.avoidS || []).map((x) => P(x).name.toLowerCase())])].join(', ')} (còn ${allowedCount} món phù hợp để chọn).`);
+    if (o.avoidA.length || o.avoidP.length || o.avoidS?.length || o.avoidT?.length || o.infant) notes.push(`Đã loại các món có ${[...new Set([...o.avoidA, ...o.avoidP.map((p) => PROTEIN[p]), ...(o.avoidS || []).map((x) => P(x).name.toLowerCase()), ...(o.avoidT || []).map(esc), ...(o.infant ? ['mật ong (nhà có bé dưới 1 tuổi)'] : [])])].join(', ')} (còn ${allowedCount} món phù hợp để chọn).`);
     const cost = this.cart(plan).filter((x) => !x.skipped).reduce((s, x) => s + x.cost, 0);
     notes.push(`Chi phí nguyên liệu ước tính ${fmt(cost)} cho ${plan.people} người${o.budget ? `, ${cost <= o.budget ? 'nằm trong' : 'vượt'} ngân sách ${fmt(o.budget)}` : ''}.`);
     const subs = this.cart(plan).filter((x) => x.from);
@@ -715,7 +746,7 @@ const C = {
     let ship = (subtotal >= st.freeMin ? 0 : st.baseShip) + (k - 1) * st.chillFee;
     const isMenu = items.some((i) => i.menu);
     const v = myVouchers().find((x) => x.code === S().voucher);
-    let discount = 0; let vErr = '';
+    let discount = 0; let vErr = S().voucher && !v ? 'Voucher đã hết hạn hoặc không còn dùng được' : '';
     if (v) {
       const tier = DB.tier(me()?.lifetime || 0).name;
       if (subtotal < v.min) vErr = `Cần đơn từ ${fmt(v.min)}`;
@@ -758,13 +789,13 @@ const C = {
   },
   payStep(step) {
     if (step === 'confirm' && C.draft().total >= DB.data.settings.otpLimit && C.pay.step !== 'otp' && C.pay.method !== 'card') step = 'otp';
-    if (step === 'confirm') { C.placeOrder(C.pay.method === 'cod' ? 'cod_pending' : 'paid'); return; }
+    if (step === 'confirm') { C.placeOrder(); return; }
     C.pay.step = step;
     if (step === 'otp') C.sendOtp();
     App.refresh();
   },
   payOtp(code) {
-    if (code === '123456') { C.placeOrder('paid'); return; }
+    if (code === '123456') { C.placeOrder(); return; }
     C.pay.tries++;
     if (C.pay.tries >= 3) { C.payFail('Nhập sai OTP quá 3 lần'); return; }
     $('#otp-err').textContent = `Mã OTP không đúng. Còn ${3 - C.pay.tries} lần thử.`;
@@ -778,9 +809,9 @@ const C = {
     DB.save();
     App.go('result/' + C.pay.code + '/fail/' + encodeURIComponent(reason));
   },
-  bankWait() { C.pay.step = 'waiting'; App.refresh(); setTimeout(() => { if (C.pay?.step === 'waiting') C.placeOrder('paid'); }, 2600); },
+  bankWait() { C.pay.step = 'waiting'; App.refresh(); setTimeout(() => { if (C.pay?.step === 'waiting') C.placeOrder(); }, 2600); },
   walletOpen() { C.pay.step = 'redirect'; App.refresh(); setTimeout(() => { if (C.pay?.step === 'redirect') { C.pay.step = 'wallet'; App.refresh(); } }, 1400); },
-  placeOrder(payStatus) {
+  placeOrder() {
     if (C.pay?.step === 'done') return;
     const d = C.draft(); const c = me(); const st = S();
     const id = C.pay.code; C.pay.step = 'done';
@@ -790,7 +821,7 @@ const C = {
       id, customer: st.user, name: c.name, phone: c.phone, address: st.addresses[0].text, created: new Date().toISOString(),
       items: d.items.map(({ sku, qty, free, price }) => ({ sku, qty, free, price })), gifts: Object.values(st.cart).flatMap((it) => it.gifts || []), recipes, type: d.isMenu ? 'menu' : 'single',
       subtotal: d.subtotal, ship: d.ship, discount: d.discount + d.pointsValue, voucher: d.vErr ? '' : d.voucher?.code || '', pointsUsed: d.pointsUsed, earn: d.earn, total: d.total, note: st.note,
-      pay: { method: C.pay.method, status: payStatus, txn: C.pay.method.toUpperCase().slice(0, 2) + Date.now().toString().slice(-8), reconciled: false, gatewayAmount: d.total },
+      pay: { method: C.pay.method, status: C.pay.method === 'cod' ? 'cod_pending' : 'paid', txn: C.pay.method.toUpperCase().slice(0, 2) + Date.now().toString().slice(-8), reconciled: false, gatewayAmount: d.total },
       vat: st.vat ? { ...st.vat, sent: false } : null, deliveries: groups.length ? groups : [{ no: 1, date: st.delivery.list[0].date, slot: st.delivery.list[0].slot, status: 'pending', cancelled: false }],
       rating: null, returnReq: null, cancelled: false, log: [],
     };
@@ -1172,7 +1203,8 @@ const screens = {
     render: () => {
       const c = me(); const d = DB.data; const pf = S().profile;
       const bought = [...new Set(d.orders.filter((o) => o.customer === S().user).flatMap((o) => o.items.map((i) => i.sku)))].filter((s) => !P(s)?.removed).slice(0, 8);
-      const forFamily = d.recipes.filter((r) => r.diets.includes(pf.diet) && AI.allowed(r, { avoidA: pf.allergies, avoidP: [], diet: pf.diet })).slice(0, 6);
+      const fo = AI.parse('');
+      const forFamily = d.recipes.filter((r) => r.diets.includes(pf.diet) && AI.allowed(r, fo)).slice(0, 6);
       AI.syncPlan(); const plan = S().plan;
       return `<div class="row between" style="padding-top:8px">${c ? `<button class="card member-card" onclick="C.memberCode()"><span class="row gap">${barcodeSvg(c.phone)}<span class="lv"><b>Hạng ${DB.tier(c.lifetime).name}</b><span>${c.points.toLocaleString('vi-VN')} điểm</span></span></span><span class="row between"><span class="hi"><span>Xin chào</span> <b>${esc(c.name.split(' ').pop())}</b></span><span class="link">Phóng to ›</span></span></button>` : '<div><div class="small muted">Xin chào, khách</div><b style="font-size:19px">Organica</b></div>'}<div class="row gap"><button class="ic" onclick="App.go('notifications')" aria-label="Thông báo">${icon('bell')}${Notif.unread() ? `<i class="badge">${Notif.unread()}</i>` : ''}</button></div></div>
       <div class="search mt" onclick="App.go('search')">${icon('search')}<input placeholder="Tìm trong 1.000+ sản phẩm hữu cơ" readonly><button class="ic" onclick="event.stopPropagation();C.voice()" aria-label="Tìm bằng giọng nói">${icon('mic')}</button><button class="ic" onclick="event.stopPropagation();C.scan()" aria-label="Quét mã">${icon('scan')}</button></div>
@@ -1311,7 +1343,7 @@ const screens = {
       const r = DB.recipe(rid); const n = C.recipePeople || S().profile.people;
       return `${rimg(r, 'hero')}<div style="padding:16px">
         <h2 style="font-size:22px">${esc(r.name)}</h2>
-        <div class="row gap wrap mt"><span class="tag">⏱ ${r.time} phút</span><span class="tag acc">🔥 ${r.kcal} kcal/phần</span>${r.diets.map((d) => `<span class="tag gray">${DIET[d]}</span>`).join('')}${r.groups.map((g) => `<span class="tag blue">${GROUP[g]}</span>`).join('')}${r.allergens.map((a) => `<span class="tag red">Có ${a}</span>`).join('')}</div>
+        <div class="row gap wrap mt"><span class="tag">⏱ ${r.time} phút</span><span class="tag acc">🔥 ${r.kcal} kcal/phần</span>${r.diets.map((d) => `<span class="tag gray">${DIET[d]}</span>`).join('')}${r.groups.map((g) => `<span class="tag blue">${GROUP[g]}</span>`).join('')}${DB.allergens(r).map((a) => `<span class="tag red">Có ${a}</span>`).join('')}${hasHoney(r) ? '<span class="tag red">Không dùng cho bé dưới 1 tuổi</span>' : ''}</div>
         <div class="row between mt2"><h3 style="font-size:16px">Nguyên liệu</h3><div class="qty"><button onclick="C.recipePeople=Math.max(1,${n}-1);App.refresh()">−</button><span>${n}</span><button onclick="C.recipePeople=${n}+1;App.refresh()">+</button></div></div>
         <div class="card mt">${r.ing.map((x) => { const p = P(x.sku); return `<div class="li tap" onclick="App.go('product/${p.sku}')">${pimg(p, 'sm')}<div class="grow"><div class="t">${esc(p.name)}</div><div class="s">${esc(p.label)} · ${esc(p.origin)}</div></div>${S().pantry.includes(p.sku) ? '<span class="tag">Có sẵn</span>' : ''}<b class="small">${qtyLabel(x.qty * n, p.unit)}</b></div>`; }).join('')}</div>
         <div class="row gap mt"><button class="btn soft" onclick="C.buyRecipe('${r.id}')">${icon('cart', 'i')} Mua nguyên liệu</button><button class="btn ghost" onclick="C.addToPlan('${r.id}')">${icon('calendar', 'i')} Thêm vào thực đơn</button></div>

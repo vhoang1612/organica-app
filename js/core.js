@@ -49,6 +49,13 @@ function pimg(p, cls = '') {
 const rimg = (r, cls = '') => `<div class="pimg ${cls}"><span>${icon('chef')}</span><img src="assets/recipes/${r.id}.jpg" alt="" loading="lazy" onerror="this.remove()"></div>`;
 
 const GIFT_BACK = 'Trả lại điểm món quà bỏ khỏi giỏ';
+// Chữ thường, mỗi từ cách nhau một dấu cách, có dấu cách hai đầu: để so nguyên từ tiếng Việt (\b của JS không hiểu chữ có dấu).
+const wordsOf = (s) => ` ${String(s ?? '').toLowerCase().normalize('NFC').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+const ALLERGEN_IN = {
+  'tôm': / (tôm|tép) /, 'cá': / (cá|nước mắm) /, 'trứng': / (trứng|mayonnaise) /, 'đậu nành': / (đậu (phụ|hũ|hủ|nành|tương)|tàu hũ|nước tương|xì dầu|miso) /,
+  'gluten': / (mì|lúa mạch|yến mạch|soba|nước tương|xì dầu) /, 'hạt': / (hạt điều|hạnh nhân|đậu phộng|lạc|óc chó|macca|hạt dẻ) /,
+};
+
 const DB = {
   KEY: 'organica_db',
   data: null,
@@ -78,6 +85,8 @@ const DB = {
     this.data = d && d.version === SEED.version ? d : structuredClone(SEED);
     // Sản phẩm cửa hàng đã xóa vẫn giữ tên, ảnh ở đây cho đơn cũ, công thức, mục yêu thích. Dữ liệu lưu trước khi có mục này thì lấy lại từ dữ liệu gốc.
     this.data.removed ||= SEED.products.filter((p) => !this.data.products.some((x) => x.sku === p.sku)).map((p) => this.archived(p));
+    // Đơn COD xác nhận bằng OTP trước đây bị ghi "đã thanh toán" lúc đặt: chưa giao xong thì vẫn là chờ thu tiền.
+    this.data.orders.forEach((o) => { if (o.pay.method === 'cod' && o.pay.status === 'paid' && !(o.deliveries.some((d) => d.status === 'delivered') && o.deliveries.every((d) => d.cancelled || d.status === 'delivered'))) o.pay.status = 'cod_pending'; });
     // Đã bỏ phương thức Napas: đơn cũ lưu trong trình duyệt chuyển sang thẻ để không lỗi khi hiển thị.
     [...this.data.orders.map((o) => o.pay), ...(this.data.failedTx || [])].forEach((x) => { if (x.method === 'napas') x.method = 'card'; });
     // Voucher đổi điểm trước đây chưa lưu người đổi: tìm lại theo lịch sử điểm.
@@ -90,6 +99,9 @@ const DB = {
   reset() { localStorage.removeItem(this.KEY); this.load(); },
   archived: (p) => ({ ...p, stock: 0, batches: [], removed: true }),
   product(sku) { const has = (p) => p.sku === sku; return this.data.products.find(has) || this.data.removed?.find(has); },
+  // Chất gây dị ứng của món: nhân viên khai báo cộng với những gì suy ra từ nguyên liệu và cách nấu (nước mắm có cá, nước tương có đậu nành và lúa mì).
+  recipeText(r) { return wordsOf([r.name, ...r.ing.map((i) => this.product(i.sku)?.name), ...r.steps].join(' ')); },
+  allergens(r) { const t = this.recipeText(r); return [...new Set([...r.allergens, ...Object.keys(ALLERGEN_IN).filter((a) => ALLERGEN_IN[a].test(t))])]; },
   recipe(id) { return this.data.recipes.find((r) => r.id === id); },
   order(id) { return this.data.orders.find((o) => o.id === id); },
   customer(id) { return this.data.customers.find((c) => c.id === id); },
@@ -248,6 +260,11 @@ const ICON = {
 };
 const icon = (n, cls = '') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
 
+// Ô nhập khác với lúc vẽ trang, tức là người dùng đã sửa mà chưa lưu. Thanh kéo lưu ngay khi kéo nên bỏ qua.
+const edited = (el) => (el.type === 'range' ? false : el.type === 'checkbox' || el.type === 'radio' ? el.checked !== el.defaultChecked
+  : el.tagName === 'SELECT' ? el.selectedIndex !== Math.max(0, [...el.options].findLastIndex((x) => x.defaultSelected)) : el.value !== el.defaultValue);
+const FIELDS = '#screen :is(input, textarea, select)';
+
 const App = {
   cfg: null,
   state: null,
@@ -273,10 +290,10 @@ const App = {
     return { name: name || this.cfg.start(), params };
   },
   refresh() { this.render(true); },
-  // Tab khác vừa đổi dữ liệu. Đang gõ thì chỉ thay các phần [data-live] (điểm, hạng), không vẽ lại cả trang kẻo mất chữ.
+  // Tab khác vừa đổi dữ liệu. Đang gõ, hoặc form còn ô chưa lưu, thì chỉ thay các phần [data-live] (điểm, hạng), không vẽ lại cả trang kẻo mất chữ.
   sync() {
     const old = this.cfg.beforeSync?.();
-    if (document.activeElement?.matches('input, textarea')) {
+    if (document.activeElement?.matches('input, textarea, select') || [...document.querySelectorAll(FIELDS)].some(edited) || document.querySelectorAll(FIELDS).length !== this._fields) {
       DB.load();
       const t = document.createElement('template');
       t.innerHTML = this.bodyHtml(this.current.sc, this.current.params);
@@ -306,6 +323,7 @@ const App = {
     this.renderDesc(sc.desc);
     updateFades();
     if (sc.after && !(sc.member && !this.cfg.isMember())) sc.after(...params);
+    this._fields = document.querySelectorAll(FIELDS).length; // dòng vừa thêm vào form (nguyên liệu, FAQ) cũng là chưa lưu
   },
   renderDesc(key) {
     const d = this.cfg.desc[key] || this.cfg.desc[this.cfg.flow[0].key];
