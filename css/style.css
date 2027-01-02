@@ -345,9 +345,11 @@ svg.i { width: 18px; height: 18px; flex: none; vertical-align: -4px; }
 .kpi .d { font-size: 11px; font-weight: 700; color: var(--pri); }
 .kpi .d.neg { color: var(--red); }
 .hdr-band .kpi { background: var(--soft); box-shadow: none; }
-.bars { display: flex; align-items: flex-end; gap: 6px; height: 130px; padding-top: 10px; }
+.bars { display: flex; align-items: flex-end; gap: 6px; height: 190px; padding-top: 10px; }
 .bars div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
-.bars i { width: 100%; background: var(--fill); border-radius: 10px; display: block; min-height: 2px; }
+/* Cột và phần trống chia nhau chỗ còn lại sau nhãn; đặt height theo % thì các cột cao bị ép về bằng nhau. */
+.bars div::before { content: ''; flex: calc(1 - var(--h)) 0 0; }
+.bars i { flex: var(--h) 0 0; width: 100%; background: var(--fill); border-radius: 10px; display: block; min-height: 2px; }
 .bars div.dim i { background: #dfeeb9; }
 .bars span { font-size: 10px; color: var(--muted); }
 .bars b { font-size: 9.5px; color: var(--ink); }
