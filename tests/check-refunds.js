@@ -49,6 +49,6 @@ const gone = DB.product('RAU05'); assert.deepEqual([gone.name, gone.stock, DB.da
 A.cancelOrder(order('paid', 'pending').id); assert.equal(gone.stock, 0);
 
 const { AI } = load('customer.js', 'AI');
-const ok = (a) => AI.allowed({ allergens: [a], protein: 'tom', ing: [], diets: [] }, { avoidA: ['tôm', 'cá'], avoidP: [] });
+const ok = (a) => AI.allowed({ allergens: [a], protein: 'tom', ing: [], diets: [], steps: [] }, { avoidA: ['tôm', 'cá'], avoidP: [] });
 assert.deepEqual(['Tôm', 'tôm sú', 'TÔM'.normalize('NFD'), 'cà chua', 'trứng'].map(ok), [false, false, false, true, true]);
 console.log('OK: hoàn tiền, xóa sản phẩm, tồn kho, dị ứng');
