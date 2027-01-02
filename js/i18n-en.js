@@ -1769,6 +1769,7 @@ window.I18N_EN = {
   "sáng": "breakfast",
   "trưa": "lunch",
   "tối": "dinner",
+  "CN": "Sun",
   "Thứ 2": "Mon",
   "Thứ 3": "Tue",
   "Thứ 4": "Wed",
