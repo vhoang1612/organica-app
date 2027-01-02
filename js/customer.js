@@ -568,40 +568,57 @@ const C = {
     App.modal(`<h3>Cần đăng nhập</h3><p>Khách vãng lai chỉ xem được sản phẩm, công thức và blog. Đăng nhập để ${what}.</p><div class="col"><button class="btn" onclick="App.close();App.go('login')">Đăng nhập</button><button class="btn ghost" onclick="App.close();App.go('register')">Tạo tài khoản</button></div>`);
     return false;
   },
+  // Đổi người dùng trên máy này: cất dữ liệu riêng của người cũ, lấy lại của người mới. Khách vãng lai có ngăn riêng (guest).
+  use(id) {
+    const st = S(); const from = st.user || 'guest'; const to = id || 'guest';
+    if (from !== to) {
+      const plan = from === 'guest' ? st.plan : null;
+      st.saved[from] = Object.fromEntries(PERSONAL.map((k) => [k, k === 'plan' && plan ? null : st[k]]));
+      Object.assign(st, structuredClone({ ...blankUser(id), ...st.saved[to] })); delete st.saved[to];
+      if (plan) st.plan = plan; // thực đơn vừa tạo lúc chưa đăng nhập theo khách vào tài khoản; AI.syncPlan tính lại theo hồ sơ của tài khoản
+    }
+    st.user = id; App.cleanCart();
+  },
   login(id = 'C001') {
-    Object.assign(S(), { user: id, guest: false });
+    C.use(id); S().guest = false; S().lastUser = id;
     const c = DB.customer(id);
-    if (c?.family && !S().profile.done) S().profile = { ...S().profile, ...structuredClone(c.family), done: id === 'C001' };
     App.save(); App.close();
     App.toast('Xin chào ' + (c?.name || ''));
     App.go(S().profile.done ? 'home' : 'onboarding');
   },
   social(name) {
+    if (!DB.customer('C001')?.phone) { App.toast('Hãy đăng nhập bằng số điện thoại và mật khẩu'); return; } // shortcut: nút mẫu, luôn vào tài khoản mẫu, khi có máy chủ thì nối đăng nhập thật
     App.modal(`<div class="center"><div class="faceid" style="border-color:${name === 'Google' ? '#4285f4' : '#1877f2'}">${name === 'Google' ? 'G' : 'f'}</div><p>Đang kết nối tài khoản ${name}...</p></div>`);
     setTimeout(() => C.login(), 1200);
   },
   ptile: (s, on) => `<button class="ptile${on ? ' on' : ''}" onclick="C.togglePantry('${s}')" aria-pressed="${on}">${pimg(P(s))}<span class="nm">${esc(P(s).name)}</span></button>`,
   faceId() {
+    const id = S().lastUser || 'C001'; // mở lại tài khoản dùng gần nhất trên máy này
+    if (!DB.customer(id)?.phone || S().saved[id]?.bio === false) { App.toast('Hãy đăng nhập bằng số điện thoại và mật khẩu'); return; }
     App.modal('<div class="center"><div class="faceid">🙂</div><p>Đang quét Face ID / Touch ID...</p></div>');
-    setTimeout(() => C.login(), 1300);
+    setTimeout(() => C.login(id), 1300);
   },
-  guest() { Object.assign(S(), { user: null, guest: true }); App.save(); App.go('home'); },
-  logout() { Object.assign(S(), { user: null, guest: false }); App.save(); App.go('welcome'); },
-  doLogin() {
+  guest() { C.use(null); S().guest = true; App.save(); App.go('home'); },
+  logout() { C.use(null); S().guest = false; App.save(); App.go('welcome'); },
+  async doLogin() {
     const ph = $('#lg-phone').value.trim(); const pw = $('#lg-pass').value;
     if (!/^0\d{9}$/.test(ph) || pw.length < 6) { $('#lg-err').textContent = 'Số điện thoại gồm 10 số và mật khẩu ít nhất 6 ký tự.'; return; }
-    C.login(DB.data.customers.find((c) => c.phone === ph)?.id || 'C001');
+    const c = byPhone(ph);
+    if (!c) { $('#lg-err').textContent = 'Số điện thoại này chưa có tài khoản.'; return; }
+    if (!(await checkPass(c, pw))) { $('#lg-err').textContent = 'Mật khẩu không đúng. Bấm "Quên mật khẩu?" để đặt lại.'; return; }
+    C.login(c.id);
   },
-  doRegister() {
+  async doRegister() {
     const v = (id) => $('#' + id).value.trim();
     const errs = [];
     if (v('rg-name').length < 2) errs.push('Nhập họ tên.');
     if (!/^0\d{9}$/.test(v('rg-phone'))) errs.push('Số điện thoại phải gồm 10 số, bắt đầu bằng 0.');
+    if (byPhone(v('rg-phone'))) errs.push('Số điện thoại này đã có tài khoản. Bạn hãy đăng nhập.');
     if ($('#rg-pass').value.length < 6) errs.push('Mật khẩu ít nhất 6 ký tự.');
     if ($('#rg-pass').value !== $('#rg-pass2').value) errs.push('Hai lần nhập mật khẩu không khớp.');
     if (!$('#rg-agree').checked) errs.push('Bạn cần đồng ý điều khoản.');
     if (errs.length) { $('#rg-err').innerHTML = errs.join('<br>'); return; }
-    S().pending = { name: v('rg-name'), phone: v('rg-phone') };
+    S().pending = { name: v('rg-name'), phone: v('rg-phone'), pass: await hashPass(v('rg-phone'), $('#rg-pass').value) };
     App.save(); App.go('otp/register');
   },
   otpInput(el, i) {
@@ -615,15 +632,18 @@ const C = {
   verifyOtp(purpose, code) {
     if (code !== '123456') { $('#otp-err').textContent = 'Mã OTP không đúng, thử lại.'; document.querySelectorAll('.otp input').forEach((x) => (x.value = '')); document.querySelector('.otp input').focus(); return; }
     if (purpose === 'register') {
+      if (!S().pending || byPhone(S().pending.phone)) { S().pending = null; App.save(); App.toast('Số điện thoại này đã có tài khoản. Bạn hãy đăng nhập.'); App.go('login'); return; }
       const id = 'C' + String(DB.data.customers.length + 1).padStart(3, '0');
-      DB.data.customers.push({ id, name: S().pending.name, phone: S().pending.phone, email: '', points: 0, lifetime: 0, joined: todayIso(), family: null });
+      DB.data.customers.push({ id, name: S().pending.name, phone: S().pending.phone, pass: S().pending.pass, email: '', points: 0, lifetime: 0, joined: todayIso(), family: null });
       DB.save();
-      S().profile.done = false;
+      S().pending = null; delete S().saved[id];
       C.login(id);
-    } else App.go('newpass');
+    } else { C.resetOk = S().resetPhone; App.go('newpass'); }
   },
-  saveNewPass() {
+  async saveNewPass() {
+    const c = C.resetOk && byPhone(C.resetOk); if (!c) { App.go('forgot'); return; }
     if ($('#np1').value.length < 6 || $('#np1').value !== $('#np2').value) { $('#np-err').textContent = 'Mật khẩu ít nhất 6 ký tự và hai lần nhập phải khớp.'; return; }
+    c.pass = await hashPass(c.phone, $('#np1').value); C.resetOk = null; DB.save();
     App.toast('Đã đặt lại mật khẩu'); App.go('login');
   },
 
@@ -780,6 +800,7 @@ const C = {
   },
   startPay() {
     C.saveCheckoutFields();
+    if (!S().addresses.length) { App.toast('Hãy thêm địa chỉ giao hàng'); C.addrModal(); return; }
     const v = S().vat;
     if (v && (!v.company || !/^\d{10}(\d{3})?$/.test(v.tax) || !/\S+@\S+\.\S+/.test(v.email))) { App.toast('Kiểm tra lại thông tin hóa đơn VAT (MST 10 hoặc 13 số)'); return; }
     if (S().delivery.list.some((x) => x.date < todayIso())) { C.setDeliveries(S().delivery.k); }
@@ -1011,7 +1032,12 @@ const C = {
   },
   addrModal() { App.modal('<h3>Thêm địa chỉ</h3><div class="field"><label>Tên gợi nhớ</label><input id="ad-label" class="input" placeholder="Nhà, Công ty..."></div><div class="field"><label>Địa chỉ</label><textarea id="ad-text" class="input" rows="2"></textarea></div><button class="btn" onclick="C.addAddress()">Lưu</button>'); },
   passModal() { App.modal('<h3>Đổi mật khẩu</h3><div class="field"><label>Mật khẩu hiện tại</label><input id="pw0" type="password" class="input"></div><div class="field"><label>Mật khẩu mới</label><input id="pw1" type="password" class="input"></div><button class="btn" onclick="C.savePass()">Lưu</button>'); },
-  savePass() { if ($('#pw1').value.length < 6) { App.toast('Mật khẩu mới ít nhất 6 ký tự'); return; } App.close(); App.toast('Đã đổi mật khẩu'); },
+  async savePass() {
+    const pw = $('#pw1').value; const c = me();
+    if (!(await checkPass(c, $('#pw0').value))) { App.toast('Mật khẩu hiện tại không đúng'); return; }
+    if (pw.length < 6) { App.toast('Mật khẩu mới ít nhất 6 ký tự'); return; }
+    c.pass = await hashPass(c.phone, pw); DB.save(); App.close(); App.toast('Đã đổi mật khẩu');
+  },
   addAddress() {
     const v = $('#ad-text').value.trim(); if (v.length < 8) { App.toast('Nhập địa chỉ đầy đủ'); return; }
     S().addresses.push({ label: $('#ad-label').value || 'Khác', text: v }); App.save(); App.close(); App.refresh();
@@ -1019,7 +1045,9 @@ const C = {
   defaultAddress(i) { const a = S().addresses.splice(i, 1)[0]; S().addresses.unshift(a); App.save(); App.refresh(); },
   deleteAccount() {
     App.confirm('Xóa vĩnh viễn tài khoản và dữ liệu cá nhân? Thao tác này không thể hoàn tác.', () => {
-      localStorage.removeItem(App.cfg.key); App.state = structuredClone(App.cfg.defaults); App.save(); App.go('welcome'); App.toast('Đã xóa tài khoản');
+      // Giữ lại mã khách để đơn cũ và kế toán còn tra được, xóa thông tin cá nhân và số điện thoại để đăng ký lại được.
+      const id = S().user; Object.assign(me(), { name: 'Khách đã xóa tài khoản', phone: '', email: '', pass: '-', family: null }); DB.save();
+      C.use(null); S().guest = false; delete S().saved[id]; S().lastUser = null; App.save(); App.go('welcome'); App.toast('Đã xóa tài khoản');
     }, 'Xóa tài khoản');
   },
   tick() {
@@ -1130,6 +1158,25 @@ const BLOGS = { news: makeBlog('news', 'Organica News', 'news'), 'an-huu-co': ma
 const blogOf = (id) => BLOGS[id] || BLOGS.news;
 
 // ===== Các màn hình =====
+// Dữ liệu riêng của từng tài khoản trong S(); phần còn lại (ngôn ngữ, ô tìm kiếm...) là của máy.
+const PERSONAL = ['profile', 'cart', 'pantry', 'plan', 'chat', 'bot', 'aiCtx', 'botCtx', 'favRecipes', 'favProducts', 'pointsHist', 'notifPrefs', 'notifSeen', 'delivery', 'addresses', 'voucher', 'usePoints', 'vat', 'note', 'payMethod', 'bio', 'q', 'filters', 'rf'];
+// Dữ liệu ban đầu: tài khoản mẫu C001 và khách vãng lai dùng bộ mẫu, tài khoản khác bắt đầu trống, lấy hồ sơ gia đình và địa chỉ của đơn gần nhất đã lưu ở cửa hàng.
+function blankUser(id) {
+  const base = Object.fromEntries(PERSONAL.map((k) => [k, App.cfg.defaults[k] ?? null]));
+  if (!id || id === 'C001') return base;
+  const family = DB.customer(id)?.family; const at = DB.data.orders.filter((o) => o.customer === id).sort((a, b) => b.created.localeCompare(a.created))[0]?.address;
+  return { ...base, pantry: [], favRecipes: [], favProducts: [], pointsHist: [], addresses: at ? [{ label: 'Nhà', text: at }] : [],
+    profile: { people: 1, members: [{ role: 'Tôi', age: 30 }], diet: 'home', allergies: [], avoid: '', budget: 600000, ...family, done: !!family } };
+}
+const byPhone = (ph) => DB.data.customers.find((c) => c.phone && c.phone === ph);
+const DEMO_PASS = 'organica123'; // mật khẩu chung của các tài khoản mẫu
+// shortcut: không có máy chủ nên mật khẩu chỉ được băm và kiểm tra trong trình duyệt, có máy chủ thì chuyển phần này sang đó
+async function hashPass(phone, pw) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(phone + ':' + pw));
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+const checkPass = async (c, pw) => (c.pass ? c.pass === await hashPass(c.phone, pw) : SEED.customers.some((x) => x.id === c.id) && pw === DEMO_PASS);
+const myOrder = (id) => { const o = DB.order(id); return o && o.customer === S().user ? o : null; }; // đơn của người khác coi như không có
 const memberOnly = (what) => `<div class="lock-note"><span class="ico big">${icon('lock')}</span><p>Đăng nhập để ${what}.</p><button class="btn" onclick="App.go('login')">Đăng nhập</button></div>`;
 
 const screens = {
@@ -1175,7 +1222,7 @@ const screens = {
   },
   forgot: {
     title: 'Quên mật khẩu', back: true, tabs: false, desc: 'c1',
-    render: () => `<p class="muted">Nhập số điện thoại đã đăng ký, chúng tôi sẽ gửi mã OTP để đặt lại mật khẩu.</p><div class="field"><label>Số điện thoại</label><input id="fg-phone" class="input" inputmode="tel" value="0901234567"></div><button class="btn" onclick="if(!/^0\\d{9}$/.test($('#fg-phone').value)){App.toast('Số điện thoại không hợp lệ');return}S().resetPhone=$('#fg-phone').value;App.save();App.go('otp/forgot')">Gửi mã OTP</button>`,
+    render: () => `<p class="muted">Nhập số điện thoại đã đăng ký, chúng tôi sẽ gửi mã OTP để đặt lại mật khẩu.</p><div class="field"><label>Số điện thoại</label><input id="fg-phone" class="input" inputmode="tel" value="0901234567"></div><button class="btn" onclick="if(!/^0\\d{9}$/.test($('#fg-phone').value)){App.toast('Số điện thoại không hợp lệ');return}if(!byPhone($('#fg-phone').value)){App.toast('Số điện thoại này chưa có tài khoản.');return}S().resetPhone=$('#fg-phone').value;App.save();App.go('otp/forgot')">Gửi mã OTP</button>`,
   },
   newpass: {
     title: 'Đặt mật khẩu mới', back: true, tabs: false, desc: 'c1',
@@ -1425,7 +1472,7 @@ const screens = {
       const st = S(); if (!PAY[st.payMethod]) st.payMethod = 'momo'; // phương thức đã bỏ (Napas) còn lưu trong trình duyệt
       if (!cartCount()) return '<p class="muted">Giỏ hàng trống.</p><button class="btn" onclick="App.go(\'home\')">Về trang chủ</button>';
       const d = C.draft(); const c = me();
-      return `<div class="card"><div class="row between"><b>📍 Giao đến</b><a class="link" onclick="App.go('addresses')">Đổi</a></div><div class="small mt">${esc(c.name)} · ${esc(c.phone)}</div><div class="small muted">${esc(st.addresses[0].text)}</div></div>
+      return `<div class="card"><div class="row between"><b>📍 Giao đến</b><a class="link" onclick="App.go('addresses')">Đổi</a></div><div class="small mt">${esc(c.name)} · ${esc(c.phone)}</div><div class="small muted">${st.addresses[0] ? esc(st.addresses[0].text) : '<a class="link" onclick="C.addrModal()">+ Thêm địa chỉ giao hàng</a>'}</div></div>
         <div class="card"><b>🚚 ${st.delivery.k} đợt giao</b>${st.delivery.list.map((x, i) => `<div class="small muted">Đợt ${i + 1}: ${dmy(x.date)}, ${x.slot}</div>`).join('')}<div class="small mt">${d.items.length} sản phẩm · ${d.items.reduce((s, i) => s + i.qty, 0)} món hàng</div></div>
         <div class="card tap" onclick="C.pickVoucher()"><div class="row between"><b>🎟️ Voucher</b><span class="small">${d.voucher ? `<span class="tag acc">${d.voucher.code}</span>` : 'Chọn voucher ›'}</span></div>${d.vErr ? `<div class="err-msg mt">${d.vErr}</div>` : ''}</div>
         <div class="card"><div class="row between"><div><b>⭐ Dùng điểm thưởng</b><div class="small muted" data-live>Bạn có ${c.points} điểm (1 điểm = ${fmt(DB.data.membership.redeemValue)})</div></div><label class="switch"><input type="checkbox" ${st.usePoints ? 'checked' : ''} onchange="C.saveCheckoutFields();S().usePoints=this.checked;App.save();App.refresh()"><span></span></label></div></div>
@@ -1465,7 +1512,7 @@ const screens = {
     title: 'Kết quả', tabs: false, desc: 'pay',
     render: (id, ok, reason) => {
       if (ok !== 'ok') return `<div class="pay-screen"><div class="success-ic fail">✕</div><h2>Thanh toán không thành công</h2><p class="muted">${esc(reason || '')}</p><p class="small muted">Giỏ hàng vẫn được giữ nguyên, bạn chưa bị trừ tiền.</p><button class="btn mt" onclick="App.go('pay/${C.pay?.method || S().payMethod}')">Thử lại</button><button class="btn ghost" onclick="App.go('checkout')">Chọn phương thức khác</button><button class="btn ghost" onclick="App.go('home')">Về trang chủ</button></div>`;
-      const o = DB.order(id); if (!o) return '<p>Không tìm thấy đơn.</p>';
+      const o = myOrder(id); if (!o) return '<p>Không tìm thấy đơn.</p>';
       return `<div class="pay-screen"><div class="success-ic">✓</div><h2>${o.pay.method === 'cod' ? 'Đặt hàng thành công' : 'Thanh toán thành công'}</h2><div class="row gap pay-line">${payLogo(o.pay.method)}<span class="muted">Mã đơn <b>${o.id}</b> · ${PAY[o.pay.method].name}</span></div><div class="pay-amount">${fmt(o.total)}</div>
         <div class="card" style="width:100%;text-align:left">${o.deliveries.map((x) => `<div class="li"><span class="grow">🚚 Đợt ${x.no}: ${dmy(x.date)}</span><span class="small">${x.slot}</span></div>`).join('')}<div class="li"><span class="grow">⭐ Điểm được cộng</span><b>+${Math.floor(o.total / DB.data.membership.perAmount)}</b></div>${o.vat ? '<div class="li"><span class="grow">🧾 Hóa đơn VAT</span><span class="small">Gửi qua email</span></div>' : ''}</div>
         <button class="btn mt" onclick="App.go('order/${o.id}')">Theo dõi đơn hàng</button>${o.recipes.length ? `<button class="btn soft" onclick="App.go('today')">${icon('chef', 'i')} Xem cách nấu các món đã đặt</button>` : ''}<button class="btn ghost" onclick="App.go('home')">Về trang chủ</button></div>`;
@@ -1485,7 +1532,7 @@ const screens = {
   order: {
     title: (id) => 'Đơn ' + id, back: true, tab: 'account', desc: 'c9', member: 'xem đơn hàng',
     render: (id) => {
-      const o = DB.order(id); if (!o) return '<p>Không tìm thấy đơn</p>';
+      const o = myOrder(id); if (!o) return '<p>Không tìm thấy đơn</p>';
       const s = DB.orderStatus(o); const steps = ['pending', 'packing', 'shipping', 'delivered'];
       return `<div class="card"><div class="row between"><b>Trạng thái</b><span class="status ${s}">${ORDER_STATUS[s]}</span></div><div class="small muted">Đặt lúc ${hm(o.created)}</div></div>
         ${o.deliveries.map((d) => `<div class="card"><div class="row between"><b>${icon('truck', 'i')} Đợt ${d.no} · ${dmy(d.date)}</b><span class="small muted">${d.slot}</span></div>${d.cancelled ? `<span class="status cancelled">Đã hủy đợt này</span>${d.refund ? `<div class="small muted mt">${cutNote(d)}</div>` : ''}` : `<div class="steps">${steps.map((x, i) => `<div class="st ${i <= steps.indexOf(d.status) ? 'done' : ''}"><i>${i <= steps.indexOf(d.status) ? '✓' : ''}</i>${ORDER_STATUS[x]}</div>`).join('')}</div>${d.status === 'shipping' ? `<button class="btn sm mt" onclick="App.go('track/${o.id}/${d.no}')">${icon('pin', 'i')} Theo dõi GPS</button>` : ''}`}${d.skus ? `<div class="small muted mt">${d.skus.map((k) => P(k).name + (d.qty?.[k] ? ' ×' + d.qty[k] : '')).join(', ')}</div>` : ''}</div>`).join('')}
@@ -1500,7 +1547,7 @@ const screens = {
   track: {
     title: 'Theo dõi GPS', back: true, tabs: false, desc: 'c9',
     render: (id, no) => {
-      const o = DB.order(id);
+      const o = myOrder(id); if (!o) return '<p>Không tìm thấy đơn.</p>';
       return `<div class="map"><svg viewBox="0 0 320 180"><rect width="320" height="180" fill="#e8efe4"/><g stroke="#fff" stroke-width="10" fill="none"><path d="M0 40h320M0 120h320M70 0v180M200 0v180M260 0v180"/></g><path d="M0 150 Q120 90 320 100" stroke="#cfe0f0" stroke-width="16" fill="none"/><path id="route" d="M40 150 L70 120 L200 120 L200 40 L260 40" stroke="var(--pri)" stroke-width="4" fill="none" stroke-dasharray="8 6"/><circle cx="40" cy="150" r="9" fill="#fff" stroke="var(--pri)" stroke-width="3"/><text x="28" y="172" font-size="10">Kho Organica</text><circle cx="260" cy="40" r="9" fill="var(--acc)"/><text x="232" y="24" font-size="10">Nhà bạn</text><g><circle r="11" fill="var(--pri)"/><g transform="translate(-7 -7.5) scale(.6)" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round">${ICON.truck.replaceAll('fill="#fff"', 'fill="var(--pri)"')}</g><animateMotion dur="14s" repeatCount="indefinite" keyPoints="0;0.85" keyTimes="0;1" calcMode="linear"><mpath href="#route"/></animateMotion></g></svg></div>
         <div class="card mt"><div class="row gap"><span class="ico">${icon('user')}</span><div class="grow"><b>Trần Văn Bình</b><div class="small muted">Xe tải lạnh · 51D-123.45 · ★ 4.9</div></div><a class="ic" href="tel:0900000000" aria-label="Gọi tài xế">${icon('phone')}</a></div></div>
         <div class="card"><div class="row between"><span>Đơn ${id} · Đợt ${no}</span><span class="status shipping">Đang giao</span></div><div class="row between mt"><span class="muted small">Dự kiến đến</span><b>khoảng 18 phút</b></div><div class="row between mt"><span class="muted small">Địa chỉ</span><span class="small" style="text-align:right;max-width:60%">${esc(o.address)}</span></div><div class="row between mt"><span class="muted small">Nhiệt độ thùng lạnh</span><b>4°C ✓</b></div></div>`;
@@ -1509,7 +1556,7 @@ const screens = {
   return: {
     title: 'Yêu cầu đổi trả', back: true, tabs: false, desc: 'c9',
     render: (id) => {
-      const o = DB.order(id);
+      const o = myOrder(id); if (!o) return '<p>Không tìm thấy đơn.</p>';
       return `<p class="small muted">Áp dụng cho hàng tươi bị dập, hỏng hoặc không đúng mô tả, trong vòng 24 giờ sau khi nhận.</p>
         <div class="card"><b>Chọn sản phẩm</b>${DB.returnable(o).map((i) => `<label class="li"><input type="checkbox" class="ret-item" value="${i.sku}">${pimg(P(i.sku), 'xs')}<span class="grow small">${esc(P(i.sku).name)} × ${i.qty}</span></label>`).join('')}</div>
         <div class="field mt"><label>Lý do</label><select id="ret-reason" class="input"><option>Sản phẩm bị dập, hư hỏng</option><option>Không còn tươi</option><option>Giao thiếu hoặc sai sản phẩm</option><option>Khác</option></select></div>
@@ -1627,6 +1674,8 @@ App.init({
   start: () => (S().user || S().guest ? 'home' : 'welcome'),
   guard: (name) => (!S().user && !S().guest && !OPEN.includes(name) ? 'welcome' : null),
   isMember: () => !!S().user,
+  // Bản cũ dùng chung dữ liệu cho mọi tài khoản: nếu không ai đang đăng nhập thì dữ liệu còn lại là của người trước, không đưa cho người sau.
+  onLoad: (saved) => { if (saved.saved || !('user' in saved) || S().user) return; Object.values(S().cart).forEach((it) => DB.refundGifts(it.gifts, GIFT_BACK)); DB.save(); Object.assign(S(), structuredClone(blankUser(null))); App.save(); },
   beforeSync: () => Notif.list().map(Notif.id),
   onSync: (old) => { Notif.check(old); const el = $('#mc-level'); if (el && me()) el.innerHTML = levelTags(me()); },
   lockHtml: (what) => memberOnly(what === true ? 'sử dụng chức năng này' : what),
@@ -1644,7 +1693,7 @@ App.init({
     ];
   },
   defaults: {
-    user: null, guest: false, pending: null, resetPhone: '',
+    user: null, guest: false, lastUser: null, saved: {}, pending: null, resetPhone: '',
     profile: { people: 4, members: [{ role: 'Bố', age: 38 }, { role: 'Mẹ', age: 35 }, { role: 'Con', age: 7 }, { role: 'Con', age: 2 }], diet: 'eatclean', allergies: ['tôm'], avoid: '', budget: 1800000, done: false },
     cart: {}, pantry: ['TH04', 'RAU03', 'RAU12', 'RAU11', 'KH09'], plan: null, chat: [], bot: [],
     favRecipes: ['R03', 'R18'], favProducts: ['RAU05'],

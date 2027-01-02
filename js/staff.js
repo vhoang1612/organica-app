@@ -14,7 +14,8 @@ const ROLES = {
   cs: { name: 'Chăm sóc khách hàng', user: 'hoa.le', mods: ['care', 'crm', 'orders'] },
   accountant: { name: 'Kế toán online', user: 'nam.vo', mods: ['dashboard', 'payments', 'orders'] },
 };
-const role = () => ROLES[T().role] || ROLES.super;
+const STAFF_PASS = 'organica@2026'; // shortcut: kiểm tra trong trình duyệt, ai xem mã nguồn cũng thấy; có máy chủ thì chuyển sang đó
+const role = () => ROLES[T().role] || { name: 'Chưa có vai trò', mods: [] };
 const can = (m) => role().mods.includes(m);
 const log = (action) => { DB.data.audit.unshift({ t: new Date().toISOString(), user: T().user, role: role().name, action }); };
 const today = () => localDate();
@@ -72,12 +73,15 @@ const dashSum = (days) => { const t = days.reduce((a, x) => { ['rev', 'cnt', 'me
 const A = {
   login() {
     if (!val('st-user') || val('st-pass').length < 6) { $('#st-err').textContent = 'Nhập tên đăng nhập và mật khẩu (ít nhất 6 ký tự).'; return; }
+    if (val('st-user').trim() !== ROLES[val('st-role')]?.user || val('st-pass') !== STAFF_PASS) { $('#st-err').textContent = 'Tên đăng nhập hoặc mật khẩu không đúng với vai trò này.'; return; }
+    A.passed = true; // chỉ giữ trong bộ nhớ: mở thẳng trang OTP thì phải đăng nhập lại
     T().pendingRole = val('st-role'); T().pendingUser = val('st-user'); T().otpVia = document.querySelector('input[name=via]:checked').value;
     App.save(); App.go('otp');
   },
   verify(code) {
+    if (!A.passed) { App.go('login'); return; }
     if (code !== '123456') { $('#otp-err').textContent = 'Mã không đúng.'; document.querySelectorAll('.otp input').forEach((x) => (x.value = '')); document.querySelector('.otp input').focus(); return; }
-    Object.assign(T(), { role: T().pendingRole, user: T().pendingUser, in: true });
+    A.passed = false; Object.assign(T(), { role: T().pendingRole, user: T().pendingUser, in: true });
     log('Đăng nhập (2FA qua ' + (T().otpVia === 'sms' ? 'SMS' : 'email') + ')'); DB.save(); App.save();
     App.toast('Xin chào ' + T().user + ' · ' + role().name); App.go('home');
   },
@@ -146,12 +150,14 @@ const A = {
 
   // Dữ liệu
   exportData() {
+    if (!can('settings')) return;
     const d = structuredClone(DB.data);
+    d.customers.forEach((c) => { if (c.pass) c.pass = '-'; }); // file này được đưa lên GitHub: không kèm mật khẩu, khách đặt lại qua Quên mật khẩu
     App.download('data.js', `// Dữ liệu Organica, xuất từ giao diện nhân viên ngày ${new Date().toLocaleString('vi-VN')}.\n// Chép đè file này vào thư mục js/ của app rồi đẩy lên GitHub để mọi người thấy bản đã sửa.\nwindow.SEED = ${JSON.stringify(d, null, 1)};\n`, 'text/javascript');
     log('Xuất toàn bộ dữ liệu (data.js)'); DB.save();
   },
   importData(input) {
-    const f = input.files[0]; if (!f) return;
+    const f = input.files[0]; if (!f || !can('settings')) return;
     f.text().then((text) => {
       try {
         const json = JSON.parse(text.replace(/^[\s\S]*?window\.SEED\s*=\s*/, '').replace(/;\s*$/, ''));
@@ -162,7 +168,7 @@ const A = {
       } catch (e) { App.toast('File không hợp lệ: ' + e.message); }
     });
   },
-  resetData() { App.confirm('Khôi phục toàn bộ dữ liệu về mặc định? Mọi chỉnh sửa trên trình duyệt này sẽ mất.', () => { DB.reset(); App.toast('Đã khôi phục dữ liệu mặc định'); App.refresh(); }, 'Khôi phục'); },
+  resetData() { if (!can('settings')) return; App.confirm('Khôi phục toàn bộ dữ liệu về mặc định? Mọi chỉnh sửa trên trình duyệt này sẽ mất.', () => { DB.reset(); App.toast('Đã khôi phục dữ liệu mặc định'); App.refresh(); }, 'Khôi phục'); },
 
   // Kho
   toFlash(sku) {
@@ -221,7 +227,7 @@ const A = {
   },
   packing(id) {
     const o = DB.order(id);
-    App.modal(`<h3>Phiếu soạn hàng · ${id}</h3><div class="packing small">${o.name} · ${o.phone}<br>${esc(o.address)}${o.note ? '<br>Ghi chú: ' + esc(o.note) : ''}${o.deliveries.filter((d) => !d.cancelled).map((d) => { const sk = skusOf(o, d); const row = (s) => { const it = o.items.find((i) => i.sku === s); return `<tr><td>☐</td><td>${PR(s)?.name || s}</td><td class="num">${d.qty?.[s] ?? it?.qty}</td><td>${PR(s)?.pack}${PR(s)?.unit}</td></tr>`; }; return `<h4>Đợt ${d.no} · ${dmy(d.date)} · ${d.slot}</h4><div class="strong">${icon('snow', 'i')} Hàng tươi (thùng lạnh)</div><table class="tbl">${sk.filter((s) => PR(s)?.perish).map(row).join('') || '<tr><td>—</td></tr>'}</table><div class="strong mt">${icon('box', 'i')} Hàng khô</div><table class="tbl">${sk.filter((s) => !PR(s)?.perish).map(row).join('') || '<tr><td>—</td></tr>'}</table>`; }).join('')}</div><button class="btn mt" onclick="App.close();App.toast('Đã gửi lệnh in tới máy in kho')">${icon('print', 'i')} In phiếu</button>`);
+    App.modal(`<h3>Phiếu soạn hàng · ${id}</h3><div class="packing small">${esc(o.name)} · ${esc(o.phone)}<br>${esc(o.address)}${o.note ? '<br>Ghi chú: ' + esc(o.note) : ''}${o.deliveries.filter((d) => !d.cancelled).map((d) => { const sk = skusOf(o, d); const row = (s) => { const it = o.items.find((i) => i.sku === s); return `<tr><td>☐</td><td>${esc(PR(s)?.name || s)}</td><td class="num">${d.qty?.[s] ?? it?.qty}</td><td>${PR(s)?.pack}${PR(s)?.unit}</td></tr>`; }; return `<h4>Đợt ${d.no} · ${dmy(d.date)} · ${d.slot}</h4><div class="strong">${icon('snow', 'i')} Hàng tươi (thùng lạnh)</div><table class="tbl">${sk.filter((s) => PR(s)?.perish).map(row).join('') || '<tr><td>—</td></tr>'}</table><div class="strong mt">${icon('box', 'i')} Hàng khô</div><table class="tbl">${sk.filter((s) => !PR(s)?.perish).map(row).join('') || '<tr><td>—</td></tr>'}</table>`; }).join('')}</div><button class="btn mt" onclick="App.close();App.toast('Đã gửi lệnh in tới máy in kho')">${icon('print', 'i')} In phiếu</button>`);
   },
 
   // Thanh toán
@@ -369,7 +375,7 @@ const sscreens = {
     render: () => `<div class="welcome"><div class="row gap" style="justify-content:center"><img class="brand-logo sm" src="assets/brand/logo.png" alt="Organica"><div><b style="font-size:19px">Staff</b><div class="small muted">Hệ thống quản trị nội bộ</div></div></div>
       <div class="mt2"><div class="field"><label>Vai trò</label><select id="st-role" class="input" onchange="A.pickRole(this.value)">${Object.entries(ROLES).map(([k, r]) => `<option value="${k}" ${k === (T().pendingRole || 'super') ? 'selected' : ''}>${r.name}</option>`).join('')}</select></div>
       <div class="field"><label>Tên đăng nhập nội bộ</label><input id="st-user" class="input" value="${ROLES[T().pendingRole || 'super'].user}"></div>
-      <div class="field"><label>Mật khẩu</label><input id="st-pass" class="input" type="password" value="organica@2026"></div>
+      <div class="field"><label>Mật khẩu</label><input id="st-pass" class="input" type="password" value="${STAFF_PASS}"></div>
       <div class="field"><label>Xác thực hai lớp qua</label><div class="row gap"><label class="row gap small"><input type="radio" name="via" value="sms" checked> SMS OTP</label><label class="row gap small"><input type="radio" name="via" value="email"> Email OTP</label></div></div>
       <p class="err-msg" id="st-err"></p><button class="btn" onclick="A.login()">Đăng nhập</button>
       <p class="small muted center mt">Quyền truy cập được cấp theo vai trò để bảo vệ thông tin khách hàng và thanh toán.</p></div></div>`,
@@ -650,7 +656,6 @@ const sscreens = {
     render: () => `<div class="card row gap"><span class="logo-mark" style="width:50px;height:50px;border-radius:50%">${esc(T().user[0].toUpperCase())}</span><div class="grow"><b>${esc(T().user)}</b><div class="small muted">${role().name}</div><span class="tag">2FA ${T().otpVia === 'email' ? 'Email' : 'SMS'} đang bật</span></div></div>
       <div class="card"><b>Phân quyền theo vai trò</b><table class="tbl mt"><tr><th>Vai trò</th><th>Được truy cập</th></tr>${Object.entries(ROLES).map(([k, r]) => `<tr style="${k === T().role ? 'background:var(--pri-l)' : ''}"><td class="small strong">${r.name}</td><td class="small">${r.mods.length === 12 ? 'Toàn bộ' : r.mods.map((m) => MODS[m][1]).join(', ')}</td></tr>`).join('')}</table></div>
       <div class="card menu-list"><div class="li"><span class="ico sm">${icon('globe')}</span><span class="grow t">Ngôn ngữ</span>${I18N.switcher()}</div>${can('audit') ? `<div class="li tap" onclick="App.go('audit')"><span class="ico sm">${icon('list')}</span><span class="grow t">Nhật ký chỉnh sửa</span><span class="chev">›</span></div>` : ''}<div class="li tap" onclick="T().pendingRole='${T().role}';A.logout()"><span class="ico sm">${icon('refresh')}</span><span class="grow t">Đổi vai trò (đăng nhập lại)</span><span class="chev">›</span></div></div>
-      ${can('settings') ? '' : dataCard()}
       <button class="btn ghost mt" onclick="A.logout()">Đăng xuất</button>`,
   },
 };
@@ -667,7 +672,7 @@ App.init({
   home: 'home',
   start: () => (T().in ? 'home' : 'login'),
   guard: (name) => {
-    if (!T().in && !['login', 'otp'].includes(name)) return 'login';
+    if (!T().in && name !== 'login' && !(name === 'otp' && A.passed)) return 'login';
     const sc = sscreens[name];
     if (T().in && sc?.mod && !can(sc.mod)) return 'denied';
     return null;

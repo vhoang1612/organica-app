@@ -17,12 +17,14 @@ python -m http.server 8000
 
 rồi mở `http://localhost:3000` (hoặc `http://localhost:8000`).
 
-Các file JS/CSS được gắn `?v=41` trong 3 file HTML để trình duyệt không dùng bản cũ đã lưu. Khi sửa JS hoặc CSS, tăng số này (ví dụ `?v=42`) ở cả 3 file HTML.
+Các file JS/CSS được gắn `?v=42` trong 3 file HTML để trình duyệt không dùng bản cũ đã lưu. Khi sửa JS hoặc CSS, tăng số này (ví dụ `?v=43`) ở cả 3 file HTML.
 
 ## Tài khoản thử
 
-- Khách hàng: bấm **Đăng nhập** (đã điền sẵn) hoặc Face ID. Mã OTP: `123456`.
-- Nhân viên: chọn vai trò, bấm **Đăng nhập**, mã OTP: `123456`.
+- Khách hàng: bấm **Đăng nhập** (đã điền sẵn) hoặc Face ID. Các tài khoản mẫu khác dùng chung mật khẩu `organica123`. Mã OTP: `123456`.
+- Nhân viên: chọn vai trò, bấm **Đăng nhập** (đã điền sẵn), mã OTP: `123456`.
+
+App không có máy chủ nên mật khẩu và quyền chỉ được kiểm tra trong trình duyệt. Người biết kỹ thuật vẫn xem và sửa được dữ liệu trên máy của mình, vì vậy đừng nhập mật khẩu thật.
 
 ## Cấu trúc
 
@@ -46,7 +48,7 @@ Các file JS/CSS được gắn `?v=41` trong 3 file HTML để trình duyệt k
 
 1. Mở giao diện nhân viên (vai trò Super Admin hoặc Sản phẩm & Nội dung), vào **Sản phẩm**, sửa thông tin hoặc tải ảnh lên.
 2. Thay đổi lưu trong trình duyệt và hiện ngay ở giao diện khách hàng.
-3. Để mọi người cùng thấy: vào **Cấu hình hệ thống > Dữ liệu của app > Xuất data.js**, chép đè file vừa tải vào thư mục `js/`, rồi đẩy lên GitHub.
+3. Để mọi người cùng thấy: đăng nhập vai trò Super Admin, vào **Cấu hình hệ thống > Dữ liệu của app > Xuất data.js**, chép đè file vừa tải vào thư mục `js/`, rồi đẩy lên GitHub.
 
 ## Logo thanh toán
 
@@ -81,6 +83,7 @@ node tests/check-notifs.js
 node tests/check-deliveries.js
 node tests/check-refunds.js
 node tests/check-safety.js
+node tests/check-accounts.js
 ```
 
 ## Tiếng Việt / English
