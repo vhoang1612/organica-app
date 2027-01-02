@@ -32,6 +32,18 @@ function skusOf(o, d) {
   const per = all.filter((s) => PR(s).perish); const half = Math.ceil(per.length / 2);
   return d.no === 1 ? [...all.filter((s) => !PR(s).perish), ...per.slice(0, half)] : per.slice(half);
 }
+const pendingCount = () => DB.data.orders.filter((o) => DB.orderStatus(o) === 'pending').length;
+// Việc cần chú ý theo quyền của vai trò: [số lượng, icon, nội dung, trang mở ra]
+const notices = () => {
+  const d = DB.data;
+  return [
+    [pendingCount(), 'receipt', 'đơn chờ xác nhận', 'orders'],
+    [d.products.filter((p) => p.stock < 30).length, 'trend', 'sản phẩm sắp hết hàng', 'inventory'],
+    [d.products.filter((p) => p.batches.some((b) => b.qty > 0 && daysLeft(b.exp) <= 1)).length, 'clock', 'sản phẩm có lô sắp hết hạn', 'inventory'],
+    [d.tickets.filter((t) => t.status !== 'resolved').length, 'chat', 'phiếu CSKH chưa xử lý', 'care'],
+    [d.orders.filter((o) => o.vat && !o.vat.sent).length, 'mail', 'yêu cầu hóa đơn VAT', 'payments'],
+  ].filter((x) => x[0] && can(x[3]));
+};
 const tabsRow = (key, items) => `<div class="chips">${items.map(([k, l]) => `<button class="chip ${T()[key] === k ? 'on' : ''}" onclick="T().${key}='${k}';App.save();App.refresh()">${l}</button>`).join('')}</div>`;
 // Số liệu dashboard theo từng ngày: nền mock cố định theo ngày (seed = ngày) cộng đơn thật đã tạo trong ngày đó,
 // nên Hôm nay / 7 ngày / 30 ngày và biểu đồ luôn cộng ra cùng một con số.
@@ -68,6 +80,9 @@ const A = {
   },
   pickRole(r) { $('#st-user').value = ROLES[r].user; },
   logout() { log('Đăng xuất'); DB.save(); T().in = false; App.save(); App.go('login'); },
+  notices() {
+    App.modal(`<h3>Cần chú ý</h3><div class="card menu-list">${notices().map(([n, e, l, r]) => `<div class="li tap" onclick="App.go('${r}')"><span class="ico sm">${icon(e)}</span><span class="grow t">${n} ${l}</span><span class="chev">›</span></div>`).join('') || '<p class="small muted">Không có việc cần chú ý</p>'}</div>`);
+  },
   otpInput(el) {
     el.value = el.value.replace(/\D/g, '').slice(-1);
     if (el.value && el.nextElementSibling) el.nextElementSibling.focus();
@@ -358,19 +373,13 @@ const sscreens = {
   },
   home: {
     title: 'Organica Staff', tab: 'home', desc: 's1',
-    actions: () => `<button class="ic" onclick="App.go('me')" aria-label="Tài khoản">${icon('user')}</button>`,
+    actions: () => `<button class="ic" onclick="A.notices()" aria-label="Cần chú ý">${icon('bell')}${notices().length ? `<i class="badge">${notices().length}</i>` : ''}</button><button class="ic" onclick="App.go('me')" aria-label="Tài khoản">${icon('user')}</button>`,
     render: () => {
-      const d = DB.data; const os = d.orders;
-      const pending = os.filter((o) => DB.orderStatus(o) === 'pending').length;
-      const low = d.products.filter((p) => p.stock < 30).length;
-      const exp = d.products.filter((p) => p.batches.some((b) => b.qty > 0 && daysLeft(b.exp) <= 1)).length;
-      const tk = d.tickets.filter((t) => t.status !== 'resolved').length;
+      const pending = pendingCount();
       const t0 = dashDay(0).rev; const dv = Math.round(((t0 - dashDay(1).rev) / dashDay(1).rev) * 100);
       return `<div class="hdr-band"><div class="row between"><span class="rolebadge">${icon('user', 'i')} ${esc(T().user)} · ${role().name}</span></div><div class="kpis mt">${kpi('Doanh thu hôm nay', fmt(t0), `${dv >= 0 ? '+' : ''}${dv}% so với hôm qua`, dv < 0)}${kpi('Đơn chờ xác nhận', pending, pending ? 'cần xử lý' : 'đã xử lý hết')}</div></div>
         <div class="sec-title" style="margin-top:0"><h3>Chức năng</h3><span class="small muted">${role().mods.length}/${Object.keys(MODS).length} được cấp quyền</span></div>
-        <div class="mod-grid">${Object.entries(MODS).map(([k, [e, l]]) => `<button class="${can(k) ? '' : 'locked'}" onclick="${can(k) ? `App.go('${k}')` : `App.toast('Vai trò ${role().name} không có quyền: ${l}')`}"><span class="ico">${icon(e)}</span>${l}${can(k) ? '' : `<i class="lk">${icon('lock')}</i>`}</button>`).join('')}</div>
-        <div class="sec-title"><h3>Cần chú ý</h3></div>
-        <div class="card menu-list">${[[pending, 'receipt', 'đơn chờ xác nhận', 'orders'], [low, 'trend', 'sản phẩm sắp hết hàng', 'inventory'], [exp, 'clock', 'sản phẩm có lô sắp hết hạn', 'inventory'], [tk, 'chat', 'phiếu CSKH chưa xử lý', 'care'], [os.filter((o) => o.vat && !o.vat.sent).length, 'mail', 'yêu cầu hóa đơn VAT', 'payments']].filter((x) => x[0] && can(x[3])).map(([n, e, l, r]) => `<div class="li tap" onclick="App.go('${r}')"><span class="ico sm">${icon(e)}</span><span class="grow t">${n} ${l}</span><span class="chev">›</span></div>`).join('') || '<p class="small muted">Không có việc cần chú ý</p>'}</div>`;
+        <div class="mod-grid">${Object.entries(MODS).map(([k, [e, l]]) => `<button class="${can(k) ? '' : 'locked'}" onclick="${can(k) ? `App.go('${k}')` : `App.toast('Vai trò ${role().name} không có quyền: ${l}')`}"><span class="ico">${icon(e)}</span>${l}${can(k) ? '' : `<i class="lk">${icon('lock')}</i>`}</button>`).join('')}</div>`;
     },
   },
   dashboard: {
