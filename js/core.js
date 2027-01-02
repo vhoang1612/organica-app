@@ -115,12 +115,38 @@ const DB = {
     this.refundGifts(o.gifts, `Hoàn điểm đổi quà của đơn ${o.id}`);
     this.addPoints(c, -earned, `Thu lại điểm đơn ${o.id} đã hủy`, -earned);
   },
+  // Trả hàng của các đợt đã hủy về kho, mỗi đợt chỉ một lần.
+  restock(o) {
+    deliveryLines(o).forEach((ls, i) => {
+      const d = o.deliveries[i]; if (!d.cancelled || d.restocked) return;
+      d.restocked = true; ls.forEach((l) => { const p = this.product(l.sku); if (p) p.stock += l.qty; });
+    });
+  },
   // Món đổi bằng điểm: gifts là danh sách { cost, by }, mỗi món một phần tử, by là khách đã trả điểm.
   refundGifts(gifts, text) { (gifts || []).forEach((g) => this.addPoints(this.customer(g.by), g.cost, text, 0)); },
   // Tiền của một dòng hàng trong giỏ hoặc trong đơn, món đổi điểm (free) không tính tiền.
   lineTotal(i) { return (i.qty - (i.free || 0)) * i.price; },
   flashPrice(p) { const f = this.data.flash.items.find((i) => i.sku === p.sku); return f ? Math.round(p.price * (1 - f.pct / 100) / 1000) * 1000 : null; },
 };
+
+// Mã sản phẩm của một đợt giao. Đơn mẫu không lưu sẵn: hàng khô và nửa đầu hàng tươi đi đợt 1.
+function skusOf(o, d) {
+  if (d.skus) return d.skus;
+  const all = o.items.map((i) => i.sku);
+  if (o.deliveries.length === 1) return all;
+  const per = all.filter((s) => DB.product(s)?.perish); const half = Math.ceil(per.length / 2);
+  return d.no === 1 ? [...all.filter((s) => !DB.product(s)?.perish), ...per.slice(0, half)] : per.slice(half);
+}
+// Sản phẩm của từng đợt kèm số lượng, số quà và thành tiền. Trừ dần phần đã xếp nên cộng các đợt luôn bằng tiền hàng của đơn.
+function deliveryLines(o) {
+  const left = Object.fromEntries(o.items.map((i) => [i.sku, { qty: i.qty, free: i.free || 0 }]));
+  return o.deliveries.map((d) => skusOf(o, d).filter((sku) => left[sku]?.qty).map((sku) => {
+    const l = left[sku]; const { price } = o.items.find((i) => i.sku === sku);
+    const qty = Math.min(l.qty, d.qty?.[sku] ?? l.qty); const free = Math.min(l.free, qty);
+    l.qty -= qty; l.free -= free;
+    return { sku, qty, free, price, total: DB.lineTotal({ qty, free, price }) };
+  }));
+}
 
 const ICON = {
   home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',

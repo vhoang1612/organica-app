@@ -23,29 +23,12 @@ const val = (id) => $('#' + id)?.value ?? '';
 const kpi = (k, v, d = '', neg) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div>${d ? `<div class="d ${neg ? 'neg' : ''}">${d}</div>` : ''}</div>`;
 const statusPill = (s, map = ORDER_STATUS) => `<span class="status ${s}">${map[s] || s}</span>`;
 const csv = (rows) => '﻿' + rows.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
-const reserved = (sku) => DB.data.orders.filter((o) => !o.cancelled).reduce((s, o) => s + (o.deliveries.some((d) => !d.cancelled && d.status !== 'delivered') ? (o.items.find((i) => i.sku === sku)?.qty || 0) : 0), 0);
+const reserved = (sku) => DB.data.orders.filter((o) => !o.cancelled).reduce((s, o) => s + deliveryLines(o).reduce((t, ls, i) => t + (o.deliveries[i].cancelled || o.deliveries[i].status === 'delivered' ? 0 : ls.find((l) => l.sku === sku)?.qty || 0), 0), 0);
 const daysLeft = (d) => Math.round((new Date(d + 'T00:00:00Z') - new Date(today() + 'T00:00:00Z')) / 864e5);
-function skusOf(o, d) {
-  if (d.skus) return d.skus;
-  const all = o.items.map((i) => i.sku);
-  if (o.deliveries.length === 1) return all;
-  const per = all.filter((s) => PR(s).perish); const half = Math.ceil(per.length / 2);
-  return d.no === 1 ? [...all.filter((s) => !PR(s).perish), ...per.slice(0, half)] : per.slice(half);
-}
-// Sản phẩm của từng đợt kèm số lượng, số quà và thành tiền. Trừ dần phần đã xếp nên cộng các đợt luôn bằng tiền hàng của đơn.
-function deliveryLines(o) {
-  const left = Object.fromEntries(o.items.map((i) => [i.sku, { qty: i.qty, free: i.free || 0 }]));
-  return o.deliveries.map((d) => skusOf(o, d).filter((sku) => left[sku]?.qty).map((sku) => {
-    const l = left[sku]; const { price } = o.items.find((i) => i.sku === sku);
-    const qty = Math.min(l.qty, d.qty?.[sku] ?? l.qty); const free = Math.min(l.free, qty);
-    l.qty -= qty; l.free -= free;
-    return { sku, qty, free, price, total: DB.lineTotal({ qty, free, price }) };
-  }));
-}
-// Hủy một đợt: trừ tiền hàng của đợt khỏi tổng đơn và thu lại điểm đã cộng cho phần đó, giữ nguyên phí giao và giảm giá. Trả về số tiền đã trừ.
+// Hủy một đợt: trả hàng về kho, trừ tiền hàng của đợt khỏi tổng đơn và thu lại điểm đã cộng cho phần đó, giữ nguyên phí giao và giảm giá. Trả về số tiền đã trừ.
 // Đợt cuối cùng còn lại thì cả đơn bị hủy: không trừ, để phần tiền còn lại được hoàn trọn như khi hủy đơn.
 function dropDelivery(o, no) {
-  const i = o.deliveries.findIndex((x) => x.no === +no); const d = o.deliveries[i]; d.cancelled = true;
+  const i = o.deliveries.findIndex((x) => x.no === +no); const d = o.deliveries[i]; d.cancelled = true; DB.restock(o);
   if (o.deliveries.every((x) => x.cancelled)) { o.cancelled = true; DB.undoPoints(o); return 0; }
   const per = DB.data.membership.perAmount; const earned = o.earn ?? Math.floor(o.total / per);
   d.refund = Math.min(o.total, deliveryLines(o)[i].reduce((t, l) => t + l.total, 0));
@@ -231,7 +214,7 @@ const A = {
   cancelOrder(id) {
     App.confirm(`Hủy toàn bộ đơn ${id}?`, () => {
       const o = DB.order(id); o.cancelled = true; o.deliveries.forEach((d) => (d.cancelled = true));
-      o.items.forEach((i) => { const p = PR(i.sku); if (p) p.stock += i.qty; });
+      DB.restock(o);
       DB.undoPoints(o);
       o.log.push({ t: new Date().toISOString(), by: T().user, text: 'Hủy đơn' }); log(`Hủy đơn ${id}, hoàn tồn kho`); DB.save(); App.refresh();
     }, 'Hủy đơn');
