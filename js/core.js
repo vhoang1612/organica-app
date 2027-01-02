@@ -275,12 +275,17 @@ const App = {
     try { saved = JSON.parse(localStorage.getItem(cfg.key) || '{}'); } catch (e) { /* bỏ qua */ }
     this.state = Object.assign(structuredClone(cfg.defaults), saved);
     DB.load();
-    if (this.state.cart) Object.keys(this.state.cart).forEach((sku) => { const p = DB.product(sku); if (p && !p.removed) return; DB.refundGifts(this.state.cart[sku].gifts, GIFT_BACK); DB.save(); delete this.state.cart[sku]; this.save(); }); // sản phẩm đã bị xóa khỏi cửa hàng
+    cfg.onLoad?.(saved);
+    this.cleanCart();
     window.addEventListener('hashchange', () => { this.close(); this.render(); });
     window.addEventListener('storage', (e) => { if (e.key === DB.KEY) this.sync(); });
     $('#desc-fab').onclick = () => document.body.classList.toggle('show-desc');
     this.render();
     setInterval(() => document.querySelectorAll('[data-clock]').forEach((el) => (el.textContent = new Date().toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }))), 10000);
+  },
+  // Bỏ khỏi giỏ các sản phẩm đã bị xóa khỏi cửa hàng.
+  cleanCart() {
+    if (this.state.cart) Object.keys(this.state.cart).forEach((sku) => { const p = DB.product(sku); if (p && !p.removed) return; DB.refundGifts(this.state.cart[sku].gifts, GIFT_BACK); DB.save(); delete this.state.cart[sku]; this.save(); });
   },
   save() { localStorage.setItem(this.cfg.key, JSON.stringify(this.state)); },
   go(route) { if (location.hash.slice(1) === route) this.render(); else location.hash = route; },
@@ -314,7 +319,7 @@ const App = {
     this.current = { name, params, sc };
     const title = typeof sc.title === 'function' ? sc.title(...params) : sc.title;
     $('#screen').innerHTML =
-      (sc.header === false ? '' : `<header class="hdr">${sc.back ? '<button class="ic back" onclick="App.back()" aria-label="Quay lại">‹</button>' : ''}<h1>${title}</h1><div class="hdr-act">${sc.actions ? sc.actions(...params) : ''}</div></header>`) +
+      (sc.header === false ? '' : `<header class="hdr">${sc.back ? '<button class="ic back" onclick="App.back()" aria-label="Quay lại">‹</button>' : ''}<h1>${esc(title)}</h1><div class="hdr-act">${sc.actions ? sc.actions(...params) : ''}</div></header>`) +
       `<div class="body ${sc.cls || ''}">${this.bodyHtml(sc, params)}</div>`;
     $('#screen .body').scrollTop = top;
     const showTabs = sc.tabs !== false;
