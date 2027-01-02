@@ -4,6 +4,7 @@ const LANG = localStorage.getItem('organica_lang') === 'en' ? 'en' : 'vi';
 const LOCALE = LANG === 'en' ? 'en-GB' : 'vi-VN';
 const VI_CHARS = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
 const MONEY = /\d[\d.,]*\s?đ/g; // giá tiền giữ nguyên
+const ABBR = /(^|\s|\()(GD|SP|HSD|MST|VD:)(?=\s|$)/; // chữ viết tắt tiếng Việt không có dấu
 const SEP = /\s[·→×]|[,:](\s|$)/;
 const SEP_SPLIT = /(\s*(?:\s[·→×]|[,:](?=\s|$))\s*)/;
 
@@ -46,7 +47,7 @@ const I18N = {
     if (r !== undefined) return r;
     r = this.lower.get(k.toLowerCase());
     if (r !== undefined) return k === k.toLowerCase() ? r.toLowerCase() : r; // tên sản phẩm viết thường trong câu
-    if (!VI_CHARS.test(k)) return null;
+    if (!VI_CHARS.test(k) && !ABBR.test(k)) return null;
     const list = !noSplit && SEP.test(k);
     // Phần chữ ghép từ danh sách ("a, b · c") thì dịch từng mục trước; câu hoàn chỉnh thì thử mẫu trước.
     if (part && list && (r = this.split(k)) != null) return r;
