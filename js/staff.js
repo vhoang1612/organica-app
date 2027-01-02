@@ -32,6 +32,16 @@ function skusOf(o, d) {
   const per = all.filter((s) => PR(s).perish); const half = Math.ceil(per.length / 2);
   return d.no === 1 ? [...all.filter((s) => !PR(s).perish), ...per.slice(0, half)] : per.slice(half);
 }
+// Sản phẩm của từng đợt kèm số lượng, số quà và thành tiền. Trừ dần phần đã xếp nên cộng các đợt luôn bằng tiền hàng của đơn.
+function deliveryLines(o) {
+  const left = Object.fromEntries(o.items.map((i) => [i.sku, { qty: i.qty, free: i.free || 0 }]));
+  return o.deliveries.map((d) => skusOf(o, d).filter((sku) => left[sku]?.qty).map((sku) => {
+    const l = left[sku]; const { price } = o.items.find((i) => i.sku === sku);
+    const qty = Math.min(l.qty, d.qty?.[sku] ?? l.qty); const free = Math.min(l.free, qty);
+    l.qty -= qty; l.free -= free;
+    return { sku, qty, free, price, total: DB.lineTotal({ qty, free, price }) };
+  }));
+}
 const pendingCount = () => DB.data.orders.filter((o) => DB.orderStatus(o) === 'pending').length;
 // Việc cần chú ý theo quyền của vai trò: [số lượng, icon, nội dung, trang mở ra]
 const notices = () => {
@@ -519,9 +529,15 @@ const sscreens = {
       const opsCan = ['super', 'ops'].includes(T().role);
       return `<div class="card"><div class="row between"><b>${esc(o.name)}</b>${statusPill(s)}</div><div class="small muted">${esc(o.phone)} · ${esc(o.address)}</div>${o.note ? `<div class="small mt">${icon('note', 'i')} ${esc(o.note)}</div>` : ''}<div class="small mt">${o.type === 'menu' ? `${icon('calendar', 'i')} Đơn theo thực đơn tuần` : 'Đơn lẻ'}</div><div class="row gap mt pay-line"><span class="logo-box">${payLogo(o.pay.method)}</span><span class="grow small">${PAY[o.pay.method].name}</span>${statusPill(o.pay.status, PAY_STATUS)}</div></div>
         ${opsCan && s !== 'cancelled' ? `<div class="row gap mt wrap-btns">${s === 'pending' ? `<button class="btn sm" onclick="A.confirmOrder('${id}')">${icon('check', 'i')} Xác nhận đơn</button>` : ''}<button class="btn sm ghost" onclick="A.packing('${id}')">${icon('print', 'i')} In phiếu soạn hàng</button></div>` : ''}
-        <div class="sec-title"><h3>Đơn con theo đợt giao</h3></div>
-        ${o.deliveries.map((d) => { const nx = flow[flow.indexOf(d.status) + 1]; const sk = skusOf(o, d); return `<div class="card"><div class="row between"><b>Đợt ${d.no} · ${dmy(d.date)} · ${d.slot}</b>${d.cancelled ? statusPill('cancelled') : statusPill(d.status)}</div><div class="small muted mt">${icon('snow', 'i')} ${sk.filter((x) => PR(x)?.perish).map((x) => PR(x).name + (d.qty?.[x] ? ' ×' + d.qty[x] : '')).join(', ') || '—'}</div><div class="small muted">${icon('box', 'i')} ${sk.filter((x) => !PR(x)?.perish).map((x) => PR(x)?.name + (d.qty?.[x] ? ' ×' + d.qty[x] : '')).join(', ') || '—'}</div>${!d.cancelled && opsCan && nx ? `<div class="row gap mt"><button class="btn xs" onclick="A.setDelivery('${id}',${d.no},'${nx}')">→ ${nx === 'shipping' ? 'Giao cho đội cung ứng' : ORDER_STATUS[nx]}</button>${d.status !== 'shipping' ? `<button class="btn xs ghost" onclick="A.cancelDelivery('${id}',${d.no})">Hủy đợt</button>` : ''}</div>` : ''}</div>`; }).join('')}
-        <div class="card"><b>Sản phẩm</b><table class="tbl mt">${o.items.map((i) => `<tr><td>${PR(i.sku) ? pimg(PR(i.sku), 'xxs') : ''} ${esc(PR(i.sku)?.name || i.sku)}${i.free ? ` <span class="tag acc">Quà đổi điểm ×${i.free}</span>` : ''}</td><td class="num">×${i.qty}</td><td class="num">${fmt(DB.lineTotal(i))}</td></tr>`).join('')}<tr><td>Phí giao</td><td></td><td class="num">${fmt(o.ship)}</td></tr>${o.discount ? `<tr><td>Giảm giá${o.voucher ? ' (' + o.voucher + ')' : ''}</td><td></td><td class="num">−${fmt(o.discount)}</td></tr>` : ''}<tr><td><b>Tổng</b></td><td></td><td class="num"><b>${fmt(o.total)}</b></td></tr></table></div>
+        <div class="card mt"><b>Sản phẩm theo đợt giao</b>
+        ${deliveryLines(o).map((lines, i) => {
+          const d = o.deliveries[i]; const nx = flow[flow.indexOf(d.status) + 1];
+          return `<div class="split-row"><div class="row between"><div><b>Đợt ${d.no} · ${dmy(d.date)}</b><div class="small muted">${d.slot}</div></div>${statusPill(d.cancelled ? 'cancelled' : d.status)}</div>
+          <div class="${d.cancelled ? 'dim' : ''}">${lines.map((l) => { const p = PR(l.sku); return `<div class="li">${p ? pimg(p, 'xs') : ''}<div class="grow"><div class="t">${esc(p?.name || l.sku)}</div><div class="s">${icon(p?.perish ? 'snow' : 'box', 'i')} <span>${fmt(l.price)} × ${l.qty}</span>${l.free ? ` <span class="tag acc">Quà đổi điểm ×${l.free}</span>` : ''}</div></div><b class="small nowrap">${fmt(l.total)}</b></div>`; }).join('') || '<p class="small muted">Không có sản phẩm</p>'}</div>
+          ${o.deliveries.length > 1 ? `<div class="row between small"><span class="muted">Tiền hàng đợt ${d.no}</span><b>${fmt(lines.reduce((t, l) => t + l.total, 0))}</b></div>` : ''}
+          ${!d.cancelled && opsCan && nx ? `<div class="row gap mt"><button class="btn xs" onclick="A.setDelivery('${id}',${d.no},'${nx}')">→ ${nx === 'shipping' ? 'Giao cho đội cung ứng' : ORDER_STATUS[nx]}</button>${d.status !== 'shipping' ? `<button class="btn xs ghost" onclick="A.cancelDelivery('${id}',${d.no})">Hủy đợt</button>` : ''}</div>` : ''}</div>`;
+        }).join('')}
+        <div class="split-row"><div class="row between small"><span class="muted">Tạm tính</span><span>${fmt(o.subtotal)}</span></div><div class="row between small mt"><span class="muted">Phí giao</span><span>${fmt(o.ship)}</span></div>${o.discount ? `<div class="row between small mt"><span class="muted">Giảm giá${o.voucher ? ' (' + o.voucher + ')' : ''}</span><span>−${fmt(o.discount)}</span></div>` : ''}<div class="row between mt"><b>Tổng tiền</b><b style="font-size:17px">${fmt(o.total)}</b></div></div></div>
         ${o.log.length ? `<div class="card"><b>Lịch sử xử lý</b>${o.log.map((l) => `<div class="li small"><span class="grow">${esc(l.text)}</span><span class="muted">${esc(l.by)} · ${hm(l.t)}</span></div>`).join('')}</div>` : ''}
         ${opsCan && s === 'pending' ? `<button class="btn ghost mt" onclick="A.cancelOrder('${id}')">Hủy đơn</button>` : ''}${!opsCan ? '<p class="small muted mt">Vai trò của bạn chỉ được xem đơn. Cập nhật trạng thái do bộ phận Vận hành đơn thực hiện.</p>' : ''}`;
     },
